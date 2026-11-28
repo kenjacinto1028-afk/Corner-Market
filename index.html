@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f3e5cc">
+  <title>Corner Market</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="sound.js" defer></script>
+  <script src="game.js" defer></script>
+</head>
+<body>
+  <main class="game">
+    <section id="start-screen" class="start-screen" aria-labelledby="start-title">
+      <div class="start-hero">
+        <span class="market-logo" aria-hidden="true"><i></i></span>
+        <h1 id="start-title">Corner Market</h1>
+      </div>
+      <div class="start-menu">
+        <h2>Save slots</h2>
+        <div id="save-slots" class="save-slots"></div>
+        <h2>Demo stores</h2>
+        <div id="demo-saves" class="demo-saves"></div>
+        <noscript><p>Enable JavaScript to choose a save slot and play.</p></noscript>
+      </div>
+    </section>
+    <div id="game-surface" hidden>
+      <header class="hud">
+        <h1><span class="market-logo" aria-hidden="true"><i></i></span>Corner Market</h1>
+        <div class="stats">
+          <button class="portrait portrait-you" id="grocer-portrait" data-action="appearance" aria-label="Change your grocer’s appearance" aria-haspopup="dialog" title="Change appearance"></button>
+          <span class="day save-badge" id="save-badge" hidden>Maxed save</span>
+          <span class="day" id="day"></span>
+          <span class="wallet"><span aria-hidden="true">◉</span> <span id="wallet"></span></span>
+        </div>
+      </header>
+      <section class="room" id="stocking-view" aria-label="Stocking view">
+        <div class="wall" aria-hidden="true">
+          <div class="window"><i></i><i></i><b></b><div id="stocking-window-display" hidden></div></div>
+          <div class="wall-clock"><i></i></div>
+        </div>
+        <div class="floor" aria-hidden="true"></div>
+        <div class="floor-rug" id="floor-rug" aria-hidden="true"></div>
+        <div class="plant" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
+        <div class="pendant" aria-hidden="true"><i></i></div>
+        <section class="shelf-stand" aria-label="Grocery shelves">
+          <nav class="aisle-controls" id="aisle-controls" aria-label="Stocking aisles"></nav>
+          <div class="shelves" id="products"></div>
+        </section>
+        <button class="world-button door" data-action="open" aria-label="Open the shop" title="Unpack the crate and display at least three groceries before opening.">
+          <span class="door-window" aria-hidden="true"></span>
+          <span class="door-sign" id="shop-sign">Closed</span>
+          <span class="door-knob" aria-hidden="true"></span>
+        </button>
+        <div class="flower-box" id="flower-box" role="img" aria-label="Flower box installed above the entrance" hidden>✿ ✿ ✿</div>
+        <div class="delivery-prop">
+          <button class="world-button crate" data-action="unpack" aria-label="Unpack delivery" title="Open the delivery crate so its groceries are ready to stock.">
+            <span class="crate-top" aria-hidden="true"></span>
+            <span class="crate-rim" aria-hidden="true"></span>
+            <span class="crate-front" aria-hidden="true"><i></i></span>
+          </button>
+          <span class="world-label" id="crate-label">Unpack delivery</span>
+        </div>
+        <div class="scene-light" aria-hidden="true"></div>
+        <span class="scene-weather" id="stocking-weather"></span>
+        <div class="scene-event"></div>
+      </section>
+      <section class="room overview" id="overview" aria-labelledby="overview-title" tabindex="-1" hidden>
+        <h2 id="overview-title">Shop floor</h2>
+        <div class="map-viewport" id="map-viewport">
+          <div class="map-world" id="map-world">
+            <div class="map-main">
+              <div class="overhead-floor" aria-hidden="true"></div>
+              <div class="floor-light" aria-hidden="true"></div>
+              <div class="overhead-runner" id="overhead-runner" aria-hidden="true"></div>
+              <div class="overhead-window" aria-hidden="true"></div>
+              <div class="overhead-window second-window" aria-hidden="true"></div>
+              <div class="overhead-plant" aria-hidden="true"></div>
+              <div class="overhead-entrance" aria-hidden="true"><span>Entrance</span></div>
+              <div class="basket-rack" id="basket-rack" role="img" aria-label="Stack of shopping baskets">
+                <span aria-hidden="true">Baskets</span>
+              </div>
+              <div class="overhead-flowers" id="overhead-flowers" aria-hidden="true" hidden>✿ ✿ ✿</div>
+              <div class="comfort-bench" id="overhead-bench" role="img" aria-label="Covered bench outside the entrance" hidden><span></span></div>
+              <div id="pickup-counter" class="overhead-pickup" role="img" aria-label="Express pickup counter" hidden><span>Pickup</span></div>
+              <button id="floor-letter-board" class="world-button floor-letter-board" data-action="board" aria-label="Read the community letter board" hidden><span aria-hidden="true"></span><span aria-hidden="true"></span></button>
+              <button class="world-button overhead-stockroom" data-action="stockroom">
+                <span class="stockroom-crates" aria-hidden="true"></span>
+                <span class="world-label">Stockroom <span id="room-stock"></span></span>
+              </button>
+              <button class="overhead-till world-button" id="overview-till" data-action="till" disabled>
+                <span class="overhead-register" aria-hidden="true"><i></i></span>
+                <span class="overhead-reader" aria-hidden="true"></span>
+                <span class="overhead-printer" aria-hidden="true"><span id="printed-receipt" hidden></span></span>
+                <span class="world-label" id="overview-till-label">Register</span>
+              </button>
+              <div id="register-postcard"></div>
+              <div class="register-lamp" id="register-lamp" role="img" aria-label="Warm register lamp" hidden><span></span></div>
+            </div>
+            <div id="map-extensions" aria-hidden="true"></div>
+            <div id="overhead-shelves" aria-label="Grocery shelves"></div>
+            <div id="floor-decor" aria-label="Shop decorations"></div>
+            <div id="walk-target" class="walk-target" aria-hidden="true" hidden></div>
+            <div id="queue-markers" aria-hidden="true"></div>
+            <div id="shoppers"></div>
+            <div id="workers" aria-hidden="true"></div>
+          </div>
+        </div>
+        <nav class="map-controls" id="map-controls" aria-label="Aisle overview" hidden></nav>
+        <div class="scene-light" aria-hidden="true"></div>
+        <span class="scene-weather" id="floor-weather"></span>
+        <div class="scene-event"></div>
+        <span id="queue-count" class="queue-count" hidden></span>
+      </section>
+      <nav class="shift-alerts" id="shift-alerts" aria-label="Shift activity" hidden></nav>
+      <aside id="shop-guide" class="shop-guide" aria-label="First two weeks guide" hidden></aside>
+      <nav class="layout-tools" id="layout-tools" aria-label="Layout tools" hidden>
+        <button class="toolbar-button" data-action="layout-tool" data-id="fixtures" aria-pressed="true">Fixtures</button>
+        <span id="floor-decor-tools" class="floor-decor-tools"></span>
+        <button class="toolbar-button" data-action="storefront">Storefront</button>
+        <button class="toolbar-button" id="store-fixture" data-action="layout-store" disabled>Store selected</button>
+        <button class="toolbar-button" id="stored-fixtures" data-action="fixture-storage">Stored fixtures</button>
+      </nav>
+      <footer class="toolbar">
+        <div class="objective">
+          <span class="phase" id="phase"></span>
+          <p id="objective"></p>
+        </div>
+        <div class="toolbar-actions">
+          <button class="toolbar-button" id="find-player" data-action="find-player" hidden>Find me</button>
+          <button class="toolbar-button" id="restock-button" data-action="restock" title="See what to move onto shelves and what to order.">Restock</button>
+          <button class="toolbar-button" id="edit-layout" data-action="edit-layout" hidden>Edit layout</button>
+          <button class="toolbar-button" data-action="menu">Menu</button>
+        </div>
+      </footer>
+    </div>
+    <div class="game-scrim" id="game-scrim" hidden></div>
+    <div id="payment-stamp" class="payment-stamp" aria-hidden="true" hidden></div>
+    <dialog id="interaction" aria-modal="true" aria-labelledby="dialog-title">
+      <form method="dialog"><button class="dismiss" aria-label="Return to the shop" value="close">×</button></form>
+      <section id="interaction-content"></section>
+    </dialog>
+    <p id="announcement" class="sr-only" role="status"></p>
+  </main>
+</body>
+</html>
