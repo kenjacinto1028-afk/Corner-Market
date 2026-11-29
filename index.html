@@ -2,12 +2,16 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#516341">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./app-icon-192.png">
   <meta name="theme-color" content="#f3e5cc">
   <title>Corner Market</title>
   <link rel="stylesheet" href="style.css">
   <script src="sound.js" defer></script>
   <script src="game.js" defer></script>
+  <script src="pwa.js" defer></script>
 </head>
 <body>
   <main class="game">
@@ -17,27 +21,38 @@
         <h1 id="start-title">Corner Market</h1>
       </div>
       <div class="start-menu">
+        <div id="resume-shop" hidden></div>
         <h2>Save slots</h2>
         <div id="save-slots" class="save-slots"></div>
+        <p id="save-slot-feedback" class="intro" role="status" hidden></p>
         <h2>Demo stores</h2>
         <div id="demo-saves" class="demo-saves"></div>
+        <button type="button" class="secondary" data-install-app hidden>Install Corner Market</button>
         <noscript><p>Enable JavaScript to choose a save slot and play.</p></noscript>
       </div>
     </section>
     <div id="game-surface" hidden>
-      <header class="hud">
-        <h1><span class="market-logo" aria-hidden="true"><i></i></span>Corner Market</h1>
+      <div class="shop-stage">
+      <header class="scene-hud">
+        <button class="store-sign" id="store-sign" data-action="store-sign" data-sign="wood" aria-haspopup="dialog" title="Change your grocery name and sign">
+          <span class="market-logo" aria-hidden="true"><i></i></span><strong id="store-name">Corner Market</strong>
+        </button>
         <div class="stats">
           <button class="portrait portrait-you" id="grocer-portrait" data-action="appearance" aria-label="Change your grocer’s appearance" aria-haspopup="dialog" title="Change appearance"></button>
-          <span class="day save-badge" id="save-badge" hidden>Maxed save</span>
-          <span class="day" id="day"></span>
-          <span class="wallet"><span aria-hidden="true">◉</span> <span id="wallet"></span></span>
+          <div class="scene-status" aria-label="Shop status">
+            <span class="save-badge" id="save-badge" hidden>Maxed save</span>
+            <span><span aria-hidden="true">▦</span> <span id="day"></span></span>
+            <span><span aria-hidden="true">◷</span> <span id="shop-time"></span></span>
+            <button type="button" class="weather-button" data-action="window-view" aria-haspopup="dialog" title="Look outside and check the forecast"><span id="weather-icon" aria-hidden="true"></span> <span id="shop-weather"></span></button>
+            <span class="scene-wallet"><span aria-hidden="true">◉</span> <span id="wallet"></span></span>
+          </div>
         </div>
       </header>
       <section class="room" id="stocking-view" aria-label="Stocking view">
-        <div class="wall" aria-hidden="true">
-          <div class="window"><i></i><i></i><b></b><div id="stocking-window-display" hidden></div></div>
-          <div class="wall-clock"><i></i></div>
+        <div class="wall">
+          <div class="window"><i aria-hidden="true"></i><i aria-hidden="true"></i><b aria-hidden="true"></b><div id="stocking-window-display" hidden></div>
+            <button class="window-peek" type="button" data-action="window-view" aria-haspopup="dialog">Look outside</button></div>
+          <div class="wall-clock" aria-hidden="true"><i></i></div>
         </div>
         <div class="floor" aria-hidden="true"></div>
         <div class="floor-rug" id="floor-rug" aria-hidden="true"></div>
@@ -62,7 +77,6 @@
           <span class="world-label" id="crate-label">Unpack delivery</span>
         </div>
         <div class="scene-light" aria-hidden="true"></div>
-        <span class="scene-weather" id="stocking-weather"></span>
         <div class="scene-event"></div>
       </section>
       <section class="room overview" id="overview" aria-labelledby="overview-title" tabindex="-1" hidden>
@@ -72,7 +86,7 @@
             <div class="map-main">
               <div class="overhead-floor" aria-hidden="true"></div>
               <div class="floor-light" aria-hidden="true"></div>
-              <div class="overhead-runner" id="overhead-runner" aria-hidden="true"></div>
+              <div class="overhead-runner" id="overhead-runner" aria-hidden="true" hidden></div>
               <div class="overhead-window" aria-hidden="true"></div>
               <div class="overhead-window second-window" aria-hidden="true"></div>
               <div class="overhead-plant" aria-hidden="true"></div>
@@ -95,7 +109,7 @@
                 <span class="world-label" id="overview-till-label">Register</span>
               </button>
               <div id="register-postcard"></div>
-              <div class="register-lamp" id="register-lamp" role="img" aria-label="Warm register lamp" hidden><span></span></div>
+              <button type="button" class="register-lamp" id="register-lamp" data-action="toggle-register-lamp" aria-label="Register lamp" aria-pressed="true" hidden><span aria-hidden="true"></span></button>
             </div>
             <div id="map-extensions" aria-hidden="true"></div>
             <div id="overhead-shelves" aria-label="Grocery shelves"></div>
@@ -108,10 +122,13 @@
         </div>
         <nav class="map-controls" id="map-controls" aria-label="Aisle overview" hidden></nav>
         <div class="scene-light" aria-hidden="true"></div>
-        <span class="scene-weather" id="floor-weather"></span>
         <div class="scene-event"></div>
         <span id="queue-count" class="queue-count" hidden></span>
       </section>
+      <button class="quest-tracker" id="active-quest" type="button" data-action="quests" hidden>
+        <span aria-hidden="true">✦</span><span><strong></strong><small></small><progress aria-label="Quest progress" value="0"></progress></span>
+      </button>
+      </div>
       <nav class="shift-alerts" id="shift-alerts" aria-label="Shift activity" hidden></nav>
       <aside id="shop-guide" class="shop-guide" aria-label="First two weeks guide" hidden></aside>
       <nav class="layout-tools" id="layout-tools" aria-label="Layout tools" hidden>
@@ -121,23 +138,51 @@
         <button class="toolbar-button" id="store-fixture" data-action="layout-store" disabled>Store selected</button>
         <button class="toolbar-button" id="stored-fixtures" data-action="fixture-storage">Stored fixtures</button>
       </nav>
-      <footer class="toolbar">
-        <div class="objective">
-          <span class="phase" id="phase"></span>
-          <p id="objective"></p>
+      <div class="scene-controls">
+      <div class="shift-controls" id="shift-controls" hidden>
+        <div class="shift-portraits" id="shift-portraits" aria-label="Shoppers in the store"></div>
+        <div class="shift-shortcuts">
+          <button type="button" class="secondary" data-action="stockroom" title="Pack a restocking basket">Stockroom</button>
+          <button type="button" class="secondary" data-action="restock">Restock</button>
+          <button type="button" class="primary" id="quick-checkout" data-action="till" disabled>Checkout</button>
         </div>
-        <div class="toolbar-actions">
-          <button class="toolbar-button" id="find-player" data-action="find-player" hidden>Find me</button>
-          <button class="toolbar-button" id="restock-button" data-action="restock" title="See what to move onto shelves and what to order.">Restock</button>
-          <button class="toolbar-button" id="edit-layout" data-action="edit-layout" hidden>Edit layout</button>
-          <button class="toolbar-button" data-action="menu">Menu</button>
-        </div>
-      </footer>
+      </div>
+      <section id="stock-basket" class="stock-basket" aria-label="Stock basket" hidden>
+        <div><strong></strong><small></small></div><button class="secondary" data-action="stockroom">Stockroom</button>
+      </section>
+      <div class="objective">
+        <span class="phase" id="phase"></span><p id="objective"></p>
+      </div>
+      <nav class="scene-dock" aria-label="Shop shortcuts">
+        <button class="toolbar-button" data-action="farmer" title="Visit suppliers and order groceries"><span aria-hidden="true">📦</span><span>Suppliers</span></button>
+        <button class="toolbar-button" data-action="neighborhood" title="Visit the neighborhood and see your progress"><span aria-hidden="true">🏘</span><span>Neighborhood &amp; progress</span></button>
+        <button class="toolbar-button" data-action="stockroom" title="See your stockroom and pack the stock basket during a shift"><span aria-hidden="true">▦</span><span>Stockroom</span></button>
+        <button class="toolbar-button" id="restock-button" data-action="restock" title="See what to move onto shelves and what to order"><span aria-hidden="true">▤</span><span>Restock</span></button>
+        <button class="toolbar-button" data-action="journal" title="Review past shifts and sales"><span aria-hidden="true">📖</span><span>Journal</span></button>
+        <button class="toolbar-button" data-action="quests" title="Open your weekly quest"><span aria-hidden="true">✦</span><span>Quests</span></button>
+        <button class="toolbar-button" data-action="upgrades" title="Buy fixtures, floor finishes, and other shop upgrades"><span aria-hidden="true">⬆</span><span>Upgrades</span></button>
+        <button class="toolbar-button" id="find-player" data-action="find-player" hidden><span aria-hidden="true">⌖</span><span>Find me</span></button>
+        <button class="toolbar-button" id="edit-layout" data-action="edit-layout" hidden><span aria-hidden="true">▧</span><span>Layout</span></button>
+        <button class="toolbar-button" data-action="menu"><span aria-hidden="true">☰</span><span>Menu</span></button>
+      </nav>
+      </div>
     </div>
     <div class="game-scrim" id="game-scrim" hidden></div>
+    <dialog id="save-manager" aria-labelledby="save-manager-title"></dialog>
+    <dialog id="install-app" aria-labelledby="install-title">
+      <h2 id="install-title">Install Corner Market</h2>
+      <p>On iPhone or iPad, open the game in Safari, use Share, then choose Add to Home Screen.</p>
+      <p>On Android, open the game in Chrome and use its menu to install the app or create a Home Screen shortcut.</p>
+      <p id="offline-status" role="status"></p>
+      <form method="dialog"><button class="primary">Done</button></form>
+    </dialog>
     <div id="payment-stamp" class="payment-stamp" aria-hidden="true" hidden></div>
     <dialog id="interaction" aria-modal="true" aria-labelledby="dialog-title">
-      <form method="dialog"><button class="dismiss" aria-label="Return to the shop" value="close">×</button></form>
+      <header class="dialog-header">
+        <button type="button" class="secondary dialog-back" data-action="dialog-back" aria-label="Back to previous screen" hidden>‹ Back</button>
+        <div id="interaction-title"></div>
+        <form method="dialog"><button class="dismiss" aria-label="Return to the shop" value="close">×</button></form>
+      </header>
       <section id="interaction-content"></section>
     </dialog>
     <p id="announcement" class="sr-only" role="status"></p>

@@ -39,6 +39,31 @@ const products = [
   { name: 'Ube rolls', price: 450, cost: 175, color: '#ba90c0', weight: 1, category: 'Bakery', bakeryExpansion: true },
 ];
 const expandedBakes = products.flatMap((product, id) => product.bakeryExpansion ? [id] : []);
+const catalogReleases = [
+  {day: 3, name: 'Apples and baguettes', items: [7, 21]},
+  {day: 6, name: 'Dinner rolls and seasonal fruit', items: [22, 30, 31, 32], note: 'Ada’s seasonal crate rotates daily.'},
+  {day: 9, name: 'Pantry staples', items: [6, 17, 18, 19, 20], note: 'Open Pantry to order staples. Local honey has its own upgrade.'},
+  {day: 12, name: 'Chilled dairy and drinks', items: [8, 9, 10, 25, 26], note: 'Put a fridge on the floor. Drinks also need their category upgrade.'},
+  {day: 15, name: 'Snacks, desserts, and specialty bakes', items: [11, 23, 24, 33, 34, 35], note: 'Shop upgrades open these sections. Ice cream needs a compatible display.'},
+  {day: 18, name: 'Frozen and household goods', items: [12, 13, 14, 15, 16, 27, 28, 29], note: 'Unlock the categories and add a freezer for frozen goods.'},
+];
+const playerBasketCapacity = 4;
+const floorFinishes = [
+  {key: 'classic', name: 'Classic checker tile', price: 0},
+  {key: 'oak', name: 'Honey oak boards', price: 1200, description: 'Warm wood planks with a staggered grain.'},
+  {key: 'terrazzo', name: 'Cream terrazzo', price: 1500, description: 'A light stone floor with small flecks of colored tile.'},
+  {key: 'sage', name: 'Sage ceramic tile', price: 1700, description: 'Muted green glazed tiles with light grout.'},
+];
+const supplierSorts = {name: 'Name A–Z', price: 'Lowest unit price', demand: 'Biggest stock gaps', stock: 'Most available'};
+const menuIcons = {
+  planner: '▦', farmer: '📦', prices: '◉', bakery: '🥖', forecast: '☀', staff: '♟', upgrades: '⬆',
+  storefront: '🏪', features: '★', bundles: '▧', market: '🏕', calendar: '▦', community: '🤝', board: '📌',
+  projects: '⚒', specialties: '◆', departments: '▤', ledger: '📋', journal: '📖', scrapbook: '▣',
+  'store-sign': '▰', appearance: '☺', display: '▣', sound: '♪', gameplay: '⚙', quests: '✦', restock: '▤',
+  'evening-special': '☾',
+};
+const shopperSpeechTime = remark => Math.max(7200, Math.min(16000, 4100 + remark.length * 92));
+const storeSignStyles = {wood: 'Carved wood', enamel: 'Blue enamel', awning: 'Striped awning', tile: 'Clay tile'};
 const bakeryFurniture = [
   {kind: 'bread-rack', name: 'Bread rack', capacity: 6, items: [1, 21, 22, 33], price: 1100,
     description: 'An open rack for sourdough, baguettes, dinner rolls, and pandesal.'},
@@ -288,6 +313,18 @@ const regularStories = {
   ],
 };
 const storyNeighbors = neighbors.filter(neighbor => regularProfiles[neighbor.name]);
+const neighborCelebrations = {
+  Mina: {title: 'A place at the table', note: 'Mina brought Mrs. Vale in to meet you. She stayed to tell you which balcony gets the best sun.'},
+  Ren: {title: 'A pancake for the window', note: 'Ren’s niece cut a fish-shaped pancake out of felt and asked if it could live in your shop.', gift: 'pancake'},
+  Jo: {title: 'A cutting from the garden', note: 'Jo left a sprig of mint in a painted pot. The note said it was the first cutting from the shared garden.', gift: 'mint'},
+  Nora: {title: 'The lending book', note: 'Nora brought over a tiny copy of the lending book so people could leave recipes at the shop, too.', gift: 'recipe-book'},
+  Sam: {title: 'A dedication on air', note: 'Sam dedicated the first song of the morning to you. A listener wrote in to say they’d heard it on their walk to the shop.'},
+  Tessa: {title: 'Two bowls at the counter', note: 'Tessa brought her sister in to meet you. They left a note with the names of everyone who came to supper.'},
+  Eli: {title: 'A bell at the door', note: 'Eli and their cousin stopped by together. You heard a familiar little bell before you saw either of them.'},
+  Cleo: {title: 'A new club member', note: 'The ice-cream club made you an honorary member. Their thank-you card was signed with six drawings of spoons.'},
+  Lina: {title: 'The keeper stems', note: 'Lina picked out three crooked stems and tied them with ribbon for your window.', gift: 'keeper-stems'},
+  Sofi: {title: 'A light to keep', note: 'Sofi folded a little moon lantern for your doorway. There’s a crease along one side that she left on purpose.', gift: 'moon-lantern'},
+};
 const weatherTypes = {
   sunny: { label: 'Sunny', favorites: ['Drinks', 'Produce'], forecast: 'Shoppers may look for cool drinks and fresh produce.' },
   cloudy: { label: 'Overcast', favorites: ['Dairy', 'Snacks'], forecast: 'Shoppers may look for dairy and snacks.' },
@@ -337,6 +374,7 @@ const guidedHints = [
   ['Pick a specialty', 'Department reputation opens specialties. The ledger shows what you have earned.', 'ledger', 'Shop ledger'],
   ['Two weeks at the shop', 'Keep your usual routine or work toward a weekend stall. Your ledger shows what unlocks it.', 'ledger', 'Shop ledger'],
 ];
+const tutorialPopupDays = new Set([2, 4, 7, 10, 13]);
 
 const shopHelp = {
   till: 'Scan each grocery, bag heavier items first, then take the customer’s cash or card.',
@@ -350,6 +388,23 @@ const shopHelp = {
   market: 'Pack from stockroom inventory. A completed weekend means seeing every visitor and making at least one sale.',
   board: 'Recipes, stories, and letters appear as you get to know your neighbors. Accepted follow-ups are optional.',
   ledger: 'The ledger shows what you’ve unlocked and what will earn your next milestone.',
+  farmer: 'Suppliers sell new groceries. Use Restock to move groceries you already own or draft an order for shortages.',
+  'supplier-cart': 'Review quantities, prices, and the balance after your order. Stock goes to the stockroom once you place it.',
+  stockroom: 'During a shift, pack up to four groceries and bring your basket to a shelf.',
+  planner: 'See the next shift’s weather, pickups, and stock gaps in one place.',
+  community: 'Accept an optional order, then have the groceries ready when the neighbor arrives.',
+  journal: 'Compare the last seven shifts and spot consistently popular groceries.',
+  quests: 'Accept one optional quest per week. Completed goals pay automatically.',
+  scrapbook: 'Weekly memories, event pages, photos, and frameable venue postcards are collected here.',
+  bundles: 'Offer a fixed price for a set of groceries. Shoppers can buy the bundle if the items are in stock.',
+  'evening-special': 'Choose a stocked grocery for a 10% discount for evening arrivals.',
+  storefront: 'Decorate before opening or after closing. Photo mode keeps a snapshot of the current weather and light.',
+  'open-photo': 'Frame a wide shot or close-up and save it in your scrapbook.',
+  'feature-stall': 'Give the selected grocery a featured display visitors may notice.',
+  'load-stall-setup': 'Replace this counter with your saved arrangement using the groceries available today.',
+  'return-stall-slot': 'Return the grocery in the selected slot to the stockroom.',
+  'window-view': 'Look outside to see today’s mood and what tomorrow’s weather may bring.',
+  'shopper-chat': 'Small talk is optional. Ask for a shopping hint or just say hello.',
 };
 
 const honeyId = 6;
@@ -366,7 +421,10 @@ const decorNames = {
   barrel: 'wooden barrel', bouquet: 'wrapped bouquet', umbrella: 'striped parasol',
   boardwalk: 'woven runner',
   herbs: 'Jo’s herb pot',
+  pancake: 'Ren’s felt pancake', mint: 'Jo’s mint cutting', 'recipe-book': 'Nora’s recipe book',
+  'keeper-stems': 'Lina’s keepsake flowers', 'moon-lantern': 'Sofi’s moon lantern',
 };
+const celebrationGifts = new Set(Object.values(neighborCelebrations).flatMap(celebration => celebration.gift ?? []));
 const storefrontDecor = {
   title: 'Storefront',
   items: ['flowers', 'fern', 'bench', 'chalkboard', 'crates', 'lantern', 'pennants', 'barrel', 'umbrella', 'boardwalk'],
@@ -383,8 +441,13 @@ const stallDecor = {
     ['Left canopy corner', 30, 15], ['Right canopy corner', 70, 15], ['Canopy center', 50, 15],
     ['Left of the stall', 15, 55], ['Right of the stall', 85, 55],
     ['Front left', 15, 78], ['Front right', 85, 78],
+    ['Left canopy edge', 18, 25], ['Right canopy edge', 82, 25],
+    ['Left support', 24, 39], ['Right support', 76, 39],
+    ['Left counter end', 21, 60], ['Right counter end', 79, 60],
+    ['Left path edge', 6, 92], ['Right path edge', 94, 92],
   ],
 };
+const stallFeatureSpots = [['Left', 29], ['Center', 50], ['Right', 71]];
 const fixtureTypes = {
   shelf: 'Shelf',
   table: 'Display table',
@@ -422,6 +485,7 @@ const upgrades = [
     description: 'Adds a letter board to the sales floor and opens an archive of neighbors’ notes.'},
   {group: 'Shopfront and service', key: 'preparedPickup', name: 'Prepared pickup shelf', price: 1500,
     description: 'Lets booked orders that are fully stocked in the stockroom go straight to the express counter.'},
+  ...floorFinishes.slice(1).map(finish => ({...finish, group: 'Floor finishes', finish: finish.key})),
 ];
 const denominations = [200, 100, 50, 25, 10, 5, 1];
 const launchOptions = new URLSearchParams(location.search);
@@ -439,9 +503,10 @@ let lastSaveSource = launchSave.raw;
 const displayKey = 'clementine-corner-display-v1';
 const firstShift = {
   day: 1, wallet: 1200, phase: 'prep',
+  savedAt: 0, waitingAtSave: 0,
   grocerLook: grocerLooks[0].key,
   fixtures: [{ kind: 'shelf', items: [0, 1, 3] }, { kind: 'shelf', items: [4] }],
-  delivery: products.map((_, id) => [3, 3, 4, 3, 3, 4, 0, 2][id] ?? 0), unpacked: false, served: 0,
+  delivery: products.map((_, id) => [3, 3, 4, 3, 3, 4][id] ?? 0), unpacked: false, served: 0,
   scanned: [], bagged: [], change: 0, earnings: 0, recipes: [], flowerBox: false,
   runner: false, honeyDisplay: false, orders: null, picked: [], visitors: null,
   categories: starterCategories, supplierAccess: starterSuppliers, latestCategory: null,
@@ -450,8 +515,19 @@ const firstShift = {
   manualPrices: [], costLots: null, productSales: [], priceChecks: [], pricePasses: [], priceWalkouts: 0,
   storyProgress: {},
   storyLastDay: {},
+  shopperTastes: {},
+  shopSuggestions: {},
   guidedStart: false,
+  storeName: null,
+  storeSignStyle: 'wood',
+  floorFinish: 'classic',
+  ownedFloors: ['classic'],
+  catalogNoticeDay: 0,
+  playerStock: [],
   guideHidden: false,
+  tutorialPopupDay: 0,
+  tutorialStocked: false,
+  tutorialVisits: {},
   shiftElapsed: 0,
   shiftPeriod: 18000,
   lanternSoup: null,
@@ -464,11 +540,14 @@ const firstShift = {
   stallSetups: {},
   coveredBench: false,
   registerLamp: false,
+  registerLampLit: true,
   openedAisles: null,
   departmentPoints: {}, departmentGains: {}, departmentDay: null, marketOpeningPrices: null,
   missedSales: {},
   shiftJournal: [],
   scrapbook: [],
+  celebrations: {},
+  lastShopBuyer: null,
   postcardDisplays: {register: null, storefront: null},
   communityOrders: [],
   features: [],
@@ -482,6 +561,7 @@ const firstShift = {
   bundleOrders: [],
   bundlesSold: 0,
   weeklyQuest: null,
+  questHistory: [],
   ledger: null,
   pickupSales: [],
   weekend: null,
@@ -496,7 +576,10 @@ const firstShift = {
   bakeryDonation: null,
   bakeryPromos: [],
   bakeryPromoSales: {},
+  eveningSpecial: null,
+  eveningPrices: [],
   supplierCart: [],
+  supplierOrderHistory: [],
   shoplifting: false,
   shopliftAttempt: null,
   shopliftLoss: 0,
@@ -644,7 +727,16 @@ let marketArrival = null;
 let marketWalking = null;
 let marketDeparture = null;
 let marketFeedback = '';
+let photoDraft = null;
+let shopperConversation = null;
+let previewStallSetup = false;
+const stallUndo = [];
+const stallPlacementActions = new Set(['pack-stall', 'unpack-stall', 'return-stall-slot', 'swap-stall', 'feature-stall',
+  'stall-front-spot', 'stall-decor-place', 'remove-stall-decor', 'load-stall-setup']);
 let marketArrangeSlot = null;
+let stallDecorSource = null;
+const dialogPanels = {};
+const dialogTrail = [];
 let marketTalkOpen = false;
 let storefrontDecorTool = 'flowers';
 let stallDecorTool = null;
@@ -659,7 +751,8 @@ const openSupplierQuotes = new Set();
 let currentAisle = 0;
 let selectedFixture = 0;
 let selectedSupplier = 0;
-let roomProduct = null;
+let supplierCategory = '';
+let supplierSort = 'name';
 let priceProduct = null;
 let priceDraft = '';
 let priceError = '';
@@ -702,6 +795,7 @@ const workers = new Map();
 let cashierTimer;
 const dialog = document.querySelector('#interaction');
 const dialogContent = document.querySelector('#interaction-content');
+const dialogTitle = document.querySelector('#interaction-title');
 const crate = document.querySelector('.crate');
 const door = document.querySelector('.door');
 const till = document.querySelector('#overview-till');
@@ -716,19 +810,42 @@ const restockButton = document.querySelector('#restock-button');
 const walkMarker = document.querySelector('#walk-target');
 const money = cents => (cents < 0 ? '-$' : '$') + (Math.abs(cents) / 100).toFixed(2);
 
+function savedShiftText(data) {
+  const day = Number.isSafeInteger(data.day) ? data.day : 1;
+  const stage = data.phase === 'open' ? daylightPhase(data.shiftElapsed, data.shiftPeriod)
+    : data.phase === 'close' ? 'Shift complete' : 'Preparing';
+  const waiting = data.phase === 'open' && data.waitingAtSave > 0 ? ' · ' + data.waitingAtSave +
+    (data.waitingAtSave === 1 ? ' shopper waiting' : ' shoppers waiting') : '';
+  return 'Day ' + day + ' · ' + stage[0].toUpperCase() + stage.slice(1) + waiting;
+}
+
 function renderStartScreen() {
-  document.querySelector('#save-slots').innerHTML = [1, 2, 3].map(slot => {
-    const {status, data} = readSave(slotSaveKey(slot));
-    const look = grocerLooks.find(option => option.key === data?.grocerLook) ?? grocerLooks[0];
-    const shift = {prep: 'Preparing', open: 'Shop open', close: 'Shift complete'}[data?.phase] ?? 'Preparing';
+  const slots = [1, 2, 3].map(slot => ({slot, ...readSave(slotSaveKey(slot))}));
+  const latest = slots.filter(({status}) => status === 'saved')
+    .sort((a, b) => (b.data.savedAt ?? 0) - (a.data.savedAt ?? 0) || (b.data.day ?? 1) - (a.data.day ?? 1))[0];
+  const resume = document.querySelector('#resume-shop');
+  resume.hidden = !latest;
+  resume.innerHTML = latest ? `<a class="resume-shop" href="?slot=${latest.slot}"><strong>${latest.data.phase === 'open' ? 'Continue shift' : 'Continue shop'}</strong>
+    <span>${escapeText(typeof latest.data.storeName === 'string' && latest.data.storeName.trim() ? latest.data.storeName : 'Slot ' + latest.slot)} · ${savedShiftText(latest.data)}</span></a>` : '';
+  document.querySelector('#save-slots').innerHTML = slots.map(({slot, status, data}) => {
+    const look = status === 'saved' ? grocerLooks.find(option => option.key === data.grocerLook) : null;
     const details = status === 'saved'
-      ? 'Day ' + (Number.isSafeInteger(data.day) ? data.day : 1) + ' · ' + shift + ' · ' + money(Number.isFinite(data.wallet) ? data.wallet : firstShift.wallet)
+      ? savedShiftText(data) + ' · ' + money(Number.isFinite(data.wallet) ? data.wallet : firstShift.wallet)
       : {empty: 'New shop', blocked: 'Saving unavailable', invalid: 'Save could not be read'}[status];
-    const body = `<span class="portrait save-portrait" data-look="${look.key}" aria-hidden="true"></span>
-      <span class="save-slot-label"><strong>Slot ${slot}</strong><small>${details}</small></span>`;
+    const portrait = look ? `data-look="${look.key}"` : 'data-placeholder';
+    const name = status === 'saved' && typeof data.storeName === 'string' ? data.storeName.trim() : '';
+    const body = `<span class="portrait save-portrait" ${portrait} aria-hidden="true"></span>
+      <span class="save-slot-label"><strong>${name ? escapeText(name) : 'Slot ' + slot}</strong><small>${name ? 'Slot ' + slot + ' · ' : ''}${details}</small></span>`;
     const action = {saved: 'Continue', empty: 'Start', blocked: 'Play'}[status];
-    return action ? `<a class="save-slot" href="?slot=${slot}">${body}<span class="save-slot-action">${action}</span></a>`
+    const card = action ? `<a class="save-slot" href="?slot=${slot}">${body}<span class="save-slot-action">${action}</span></a>`
       : `<div class="save-slot unavailable-save">${body}</div>`;
+    const tools = [
+      status === 'saved' ? ['export', 'Export'] : null,
+      status === 'empty' ? ['import', 'Import here'] : null,
+      ['saved', 'invalid'].includes(status) ? ['delete', 'Delete'] : null,
+    ].filter(Boolean);
+    return `<div class="save-entry">${card}${tools.length ? `<div class="save-slot-tools">${tools.map(([kind, label]) =>
+      `<button type="button" class="secondary" data-save-action="${kind}" data-slot="${slot}" aria-label="${label} slot ${slot}">${label}</button>`).join('')}</div>` : ''}</div>`;
   }).join('');
   document.querySelector('#demo-saves').innerHTML = [
     ['stocked', 'Fully stocked shop'], ['stockroom', 'Stockroom challenge'], ['market', 'Weekend market demo'],
@@ -826,6 +943,14 @@ function rememberedRemark(index) {
   return 'Thanks for having my order ready last time. It made the trip easy.';
 }
 
+function tastingRemark(index) {
+  const taste = state.shopperTastes[index];
+  if (!taste || taste.day >= state.day || !products[taste.id]) return '';
+  const item = products[taste.id].name.toLowerCase();
+  return taste.market ? 'I still remember the ' + item + ' you let me try at the market.'
+    : 'I’m glad you suggested the ' + item + ' last time. I’d try it again.';
+}
+
 function leaveNeighborLetter(index, memory, remark) {
   if (memory.kind === 'lantern-recipe') return;
   const key = memory.kind === 'event' ? eventFor(memory.day).key : memory.kind;
@@ -885,7 +1010,7 @@ function priceForOpening(id) {
 function initialCostLots() {
   const pending = state.phase === 'open' ? state.picked.flatMap((items, index) =>
     index >= state.served && !state.pickupSales[index] && !shopliftAt(index, 'left') && !shopliftAt(index, 'paid') ? items : []) : [];
-  const held = countItems([...pending, ...(state.weekend ? stallStock(state.weekend) : []), ...state.stallHolds.map(hold => hold.id)]);
+  const held = countItems([...pending, ...state.playerStock, ...(state.weekend ? stallStock(state.weekend) : []), ...state.stallHolds.map(hold => hold.id)]);
   return products.map((product, id) => {
     const quantity = stockOnShelves(id) + state.delivery[id] + (held[id] ?? 0);
     return quantity ? [{ quantity, cost: product.cost }] : [];
@@ -1011,13 +1136,28 @@ function bakeryPriority(wishes, index, promo) {
   return [lead, ...wishes.filter(id => id !== lead)];
 }
 
+function eveningOffer(day, position, total) {
+  const special = state.eveningSpecial;
+  if (!special || special.day !== day || position < 0 || arrivalPhase(position, total) !== 3) return null;
+  return special;
+}
+
+function shopWishes(index, day, position, total) {
+  const wishes = wishList(index, day);
+  const special = eveningOffer(day, position, total);
+  if (special && neighbors[index].interests.includes(categoryFor(special.id))) {
+    return [special.id, ...wishes.filter(id => id !== special.id)];
+  }
+  return wishes;
+}
+
 function weatherForDay(day) {
   return weatherCycle[(day - 1) % weatherCycle.length];
 }
 
 function wishList(index, day = state.day, {atMarket = false} = {}) {
   const neighbor = neighbors[index];
-  const list = [...neighbor.basket];
+  const list = neighbor.basket.filter(id => catalogAvailable(id, day));
   if (!atMarket && state.guidedStart && day === 1) return list;
   const featured = featureProducts(day).filter(id => !list.includes(id) && neighbor.interests.includes(categoryFor(id)));
   if (featured.length && marketRoll(day, index, 31, 3) !== 0) {
@@ -1166,9 +1306,37 @@ function weeklyQuestFor(day) {
   return weeklyQuests[gameWeek(day) % weeklyQuests.length];
 }
 
-function advanceWeeklyQuest(neighbor, communityFulfilled) {
+function currentQuestProgress() {
+  return state.weeklyQuest?.week === gameWeek(state.day) ? state.weeklyQuest : null;
+}
+
+function archiveWeeklyQuest(nextDay) {
   const progress = state.weeklyQuest;
-  if (!progress || progress.week !== gameWeek(state.day) || progress.paid) return '';
+  if (!progress || progress.week >= gameWeek(nextDay)) return false;
+  if (!state.questHistory.some(entry => entry.week === progress.week)) state.questHistory.push({...progress});
+  state.weeklyQuest = null;
+  return true;
+}
+
+function weeklyQuestsUnlocked() {
+  return !state.guidedStart || planningDay() >= 6;
+}
+
+function renderQuestTracker() {
+  const tracker = document.querySelector('#active-quest');
+  const progress = currentQuestProgress();
+  tracker.hidden = !progress;
+  if (!progress) return;
+  const quest = weeklyQuestFor(state.day);
+  tracker.querySelector('strong').textContent = quest.name;
+  tracker.querySelector('small').textContent = progress.paid ? 'Complete' : `${quest.description} · ${progress.count}/${quest.goal}`;
+  tracker.querySelector('progress').max = quest.goal;
+  tracker.querySelector('progress').value = progress.count;
+}
+
+function advanceWeeklyQuest(neighbor, communityFulfilled) {
+  const progress = currentQuestProgress();
+  if (!progress || progress.paid) return '';
   const quest = weeklyQuestFor(state.day);
   const added = quest.kind === 'community' ? Number(communityFulfilled) : quest.kind === 'bundle'
     ? Number(Boolean(state.bundleOrders[neighbor.index]))
@@ -1226,15 +1394,20 @@ function planArrivingOrder(index) {
   if (state.orders[index]) return state.orders[index];
   const available = regularReservations(index);
   const neighbor = neighbors[index];
-  const promo = bakeryPromoForArrival(state.visitors.indexOf(index));
+  const position = state.visitors.indexOf(index);
+  const promo = bakeryPromoForArrival(position);
   if (promo) state.bakeryPromos[index] = promo;
+  const special = eveningOffer(state.day, position, state.visitors.length);
+  if (special && available[special.id] > 0) {
+    state.eveningPrices[index] = {id: special.id, price: bakeryDiscount(retailPrice(special.id), 10)};
+  }
   const preorder = pickupOrders(state.day).find(order => order.shopper === index);
   const fromStockroom = state.preparedPickup && ledgerLevel() >= 2 && preorder &&
     Object.entries(countItems(preorder.items)).every(([id, units]) => availableRoomStock(Number(id)) >= units);
   const older = new Set(products.flatMap((_, id) => categoryFor(id) === 'Bakery' && unreservedDayOld(id) > 0 &&
     (available[id] > 0 || (fromStockroom && preorder.items.includes(id))) ? [id] : []));
   const oldPrice = id => state.dayOldMarkdown && older.has(id) ? bakeryDiscount(retailPrice(id), 25) : retailPrice(id);
-  const priceFor = id => Math.min(oldPrice(id), promo?.prices[id] ?? retailPrice(id));
+  const priceFor = id => Math.min(oldPrice(id), promo?.prices[id] ?? retailPrice(id), eveningPrice(index, id));
   const subtotal = items => items.reduce((sum, id) => sum + priceFor(id), 0);
   const hasOrder = Boolean(preorder);
   const budgetAtEntry = shopperBudget(index) + (preorder && preorder === communityOrder(state.day) ? 900 : 0);
@@ -1243,7 +1416,7 @@ function planArrivingOrder(index) {
   const reserved = hasOrder && subtotal(preorder.items) <= budgetAtEntry &&
     preorder.items.every(id => (fromStockroom || available[id] > 0) && acceptable(id, budgetAtEntry)) ? preorder.items : [];
   if (hasOrder && !reserved.length) preorder.outcome = 'missed';
-  const wishes = bakeryPriority(wishList(index), index, promo);
+  const wishes = bakeryPriority(shopWishes(index, state.day, position, state.visitors.length), index, promo);
   const bundle = !hasOrder ? bundleForShopper(index, available, wishes, budgetAtEntry, priceFor) : null;
   const express = reserved.length && ledgerLevel() >= 2;
   const basket = bundle ? [...state.bundleOffer.items] : [...reserved];
@@ -1309,7 +1482,7 @@ function stockShortfall(id, needed) {
 
 function supplierOffer(id, supplierIndex, day = state.day) {
   const supplier = suppliers[supplierIndex];
-  if (!supplier || !products[id] || !state.supplierAccess.includes(supplierIndex) || (supplier.items && !supplier.items.includes(id))) return null;
+  if (!supplier || !catalogAvailable(id, day) || !state.supplierAccess.includes(supplierIndex) || (supplier.items && !supplier.items.includes(id))) return null;
   const category = categoryFor(id);
   if (supplier.categories && !supplier.categories.includes(category)) return null;
   const seasonal = products[id].seasonal;
@@ -1380,11 +1553,32 @@ function fixtureCount(kind) {
   return state.fixtures.filter(fixture => fixture.spot !== null && (kind === undefined || fixture.kind === kind)).length;
 }
 
+function catalogAvailable(id, day = state.day) {
+  if (!products[id]) return false;
+  if (!state.guidedStart || id < 6) return true;
+  const release = catalogReleases.find(entry => entry.items.includes(id));
+  return !release || day >= release.day;
+}
+
+function storeUnreleasedDisplays() {
+  if (!state.guidedStart || state.phase !== 'prep') return false;
+  let moved = false;
+  for (const fixture of state.fixtures) {
+    fixture.items = fixture.items.filter(id => {
+      if (catalogAvailable(id)) return true;
+      state.delivery[id]++;
+      moved = true;
+      return false;
+    });
+  }
+  return moved;
+}
+
 function productAvailable(id, day = state.day) {
-  return products[id] && state.categories.includes(categoryFor(id)) &&
+  return catalogAvailable(id, day) && state.categories.includes(categoryFor(id)) &&
     (id !== honeyId || state.honeyDisplay) &&
     (!products[id].bakeryExpansion || state.bakeryExpansion) &&
-    (!products[id].seasonal || id === seasonalProduct(day) || state.delivery[id] > 0 || stockOnShelves(id) > 0) &&
+    (!products[id].seasonal || id === seasonalProduct(day) || state.delivery[id] > 0 || stockOnShelves(id) > 0 || state.playerStock.includes(id)) &&
     state.fixtures.some(fixture => fixture.spot !== null && canDisplay(fixture.kind, id));
 }
 
@@ -1453,6 +1647,15 @@ function canUpgrade(upgrade) {
 }
 
 function upgradeRequirement(upgrade) {
+  if (state.guidedStart) {
+    const relevant = upgrade.category ? products.flatMap((_, id) => categoryFor(id) === upgrade.category ? [id] : [])
+      : upgrade.kind === 'fridge' ? [25] : upgrade.kind === 'freezer' ? [12]
+      : upgrade.key === 'bakeryExpansion' ? expandedBakes : upgrade.key === 'honeyDisplay' ? [honeyId] : [];
+    if (relevant.length && !relevant.some(id => catalogAvailable(id, planningDay()))) {
+      const release = catalogReleases.find(entry => relevant.some(id => entry.items.includes(id)));
+      return 'Day ' + release.day;
+    }
+  }
   if (upgrade.key === 'preparedPickup' && ledgerLevel() < 2) return 'Needs express pickup';
   if (upgrade.key === 'honeyDisplay' && !state.categories.includes('Pantry')) return 'Needs Pantry';
   if (upgrade.requires === 'bakeryExpansion' && !state.bakeryExpansion) return 'Needs baked expansion';
@@ -1463,6 +1666,7 @@ function upgradeRequirement(upgrade) {
 }
 
 function upgradeAtLimit(upgrade) {
+  if (upgrade.finish) return state.ownedFloors.includes(upgrade.finish);
   if (upgrade.kind) return fixtureCount() >= maximumFixtureSpots;
   if (upgrade.category) return state.categories.includes(upgrade.category);
   if (upgrade.supplier !== undefined) return state.supplierAccess.includes(upgrade.supplier);
@@ -1564,11 +1768,11 @@ function renderLayoutControls() {
   editLayout.hidden = state.phase !== 'close' || !shopFeatureAvailable('edit-layout');
   editLayout.disabled = !layoutAvailable();
   editLayout.setAttribute('aria-pressed', String(Boolean(layoutTool)));
-  editLayout.textContent = layoutTool ? 'Done editing' : 'Edit layout';
+  editLayout.lastElementChild.textContent = layoutTool ? 'Done editing' : 'Layout';
   layoutTools.hidden = !layoutTool;
   if (layoutTool) {
     document.querySelector('#floor-decor-tools').innerHTML = Object.keys(decorNames)
-      .filter(kind => kind !== 'herbs' || state.followups[2]?.stage === 'done')
+      .filter(floorDecorationAvailable)
       .map(kind => `<button class="toolbar-button" data-action="layout-tool" data-id="${kind}" aria-pressed="${layoutTool === kind}">${decorNames[kind]}</button>`).join('');
   }
   storeFixtureButton.hidden = storedFixturesButton.hidden = layoutTool !== 'fixtures';
@@ -1613,9 +1817,12 @@ function arrivalOffset(index, total, period) {
 function shopLight() {
   if (state.phase === 'close') return 'night';
   if (state.phase === 'prep') return 'morning';
-  return ['morning', 'midday', 'afternoon', 'evening'][Math.min(3, Math.floor(state.shiftElapsed / state.shiftPeriod))];
+  return daylightPhase(state.shiftElapsed, state.shiftPeriod);
 }
 
+function daylightPhase(elapsed = 0, period = firstShift.shiftPeriod) {
+  return ['morning', 'midday', 'afternoon', 'evening'][Math.max(0, Math.min(3, Math.floor((elapsed || 0) / (period || firstShift.shiftPeriod))))];
+}
 function shopTime() {
   if (state.phase === 'close') return '20:00';
   const phase = Math.min(3, Math.floor(state.shiftElapsed / state.shiftPeriod));
@@ -1628,14 +1835,14 @@ function shopTime() {
 function renderEnvironment() {
   const weather = weatherForDay(state.day);
   const light = shopLight();
-  const text = weatherTypes[weather].label + ' · ' + shopTime();
   stockingView.dataset.weather = overview.dataset.weather = weather;
   stockingView.dataset.light = overview.dataset.light = light;
-  for (const id of ['#stocking-weather', '#floor-weather']) {
-    const clock = document.querySelector(id);
-    if (clock.textContent !== text) clock.textContent = text;
-    clock.title = light.charAt(0).toUpperCase() + light.slice(1) + ' · The clock pauses while a dialog is open.';
-  }
+  const clock = document.querySelector('#shop-time');
+  const time = shopTime();
+  if (clock.textContent !== time) clock.textContent = time;
+  clock.title = light.charAt(0).toUpperCase() + light.slice(1) + ' · The clock pauses while a dialog is open.';
+  document.querySelector('#weather-icon').textContent = {sunny: '☀', cloudy: '☁', rainy: '☂'}[weather];
+  document.querySelector('#shop-weather').textContent = weatherTypes[weather].label;
   const event = eventFor(state.day);
   for (const room of [stockingView, overview]) {
     if (room.dataset.event === (event?.key ?? '')) continue;
@@ -1656,6 +1863,7 @@ function tickShopClock(elapsed) {
   if (state.shiftElapsed === previous) return;
   renderEnvironment();
   admitDueShoppers();
+  if (previous < 3 * state.shiftPeriod && state.shiftElapsed >= 3 * state.shiftPeriod) renderShiftAlerts();
   if (Math.floor(previous / 5000) !== Math.floor(state.shiftElapsed / 5000)) saveGame();
 }
 
@@ -1663,8 +1871,10 @@ function shopFeatureAvailable(action) {
   if (!state.guidedStart) return true;
   const day = state.day + Number(state.phase === 'close');
   const firstDay = {
-    restock: 2, farmer: 2, journal: 2, board: 3, forecast: 4, planner: 4,
+    restock: 2, farmer: 2, journal: 2, board: 3, neighborhood: 3, forecast: 4, planner: 4,
+    'shopper-chat': 2,
     prices: 5, upgrades: 5, storefront: 5, calendar: 6, scrapbook: 6, ledger: 6,
+    'evening-special': 5,
     staff: 7, community: 8, 'edit-layout': 9, departments: 9, bundles: 10, specialties: 10, projects: 10,
   }[action];
   if (firstDay) return day >= firstDay;
@@ -1678,20 +1888,91 @@ function renderShopGuide() {
   const guide = document.querySelector('#shop-guide');
   const hint = state.guidedStart && !state.guideHidden ? guidedHints[state.day - 1] : null;
   guide.hidden = !hint;
-  if (!hint) return;
-  const [title, description, action, label] = hint;
-  const text = state.day === 1 && state.phase === 'open' ? 'When someone reaches the register, tap it to scan and bag their groceries. The clock pauses while you check out.'
-    : state.day === 1 && state.phase === 'close' ? 'Your first shift is complete. Tap the register for the recap and start Day 2.' : description;
-  const markup = `<div><strong>${title}</strong><p>${text}</p></div>${action && shopFeatureAvailable(action)
-    ? `<button class="secondary" data-action="${action}">${label}</button>` : ''}`;
+  if (!hint) {
+    delete layout.dataset.guideStep;
+    return;
+  }
+  const step = openingDaysGuideStep();
+  if (step) layout.dataset.guideStep = step[0];
+  else delete layout.dataset.guideStep;
+  const [title, description, action, label] = step ? step.slice(1) : hint;
+  const markup = `<div><strong>${title}</strong><p>${description}</p></div><div class="actions">${action && shopFeatureAvailable(action)
+    ? `<button class="secondary" data-action="${action}">${label}</button>` : ''}
+    <button class="secondary" data-action="tutorial-note">Guide</button></div>`;
   if (guide.dataset.markup === markup) return;
   guide.dataset.markup = markup;
   guide.innerHTML = markup;
 }
 
+function firstShiftGuideStep() {
+  if (state.day !== 1) return null;
+  if (state.phase === 'close') return ['close', '5 · Close out the day', 'Review your sales, then start Day 2.', 'till', 'Shift summary'];
+  if (state.phase === 'open') return ['checkout', '4 · Serve your neighbors', 'Use Checkout when a shopper is ready. Scan their groceries, bag them, then take payment. Four neighbors will visit today.'];
+  if (!state.unpacked) return ['unpack', '1 · Unpack the crate', 'Unpack your six starter groceries.', 'unpack', 'Unpack'];
+  if (!state.tutorialStocked) return ['stock', '2 · Stock a shelf', 'Tap a shelf and add a grocery. There are already a few items on display if you’d like to open right away.'];
+  return ['open', '3 · Open your shop', 'Flip the sign at the door when you’re ready.', 'open', 'Open shop'];
+}
+
+function openingDaysGuideStep() {
+  if (state.day === 1) return firstShiftGuideStep();
+  if (state.day === 2 && state.phase === 'prep') {
+    if (!state.tutorialVisits.restock) return ['restock', 'Check what your shelves need', 'Open Restock to see what you can move out of the stockroom and what may run short.', 'restock', 'Restock'];
+    if (!state.tutorialVisits.farmer) return ['suppliers', 'Meet your suppliers', 'Compare prices or draft a basket from Restock. You can open the shop whenever you’re ready.', 'farmer', 'Suppliers'];
+  }
+  if (state.day === 2 && state.phase === 'open' && !state.tutorialVisits['shopper-chat']) {
+    return ['greet', 'Say hello to a shopper', 'Tap a shopper’s portrait near Checkout to ask what they came in for. You can do this while they browse.'];
+  }
+  if (state.day === 3 && !state.tutorialVisits.board) {
+    return ['board', 'Read the Noticeboard', 'Look for recipes, requests, and any stories your regulars have shared.', 'board', 'Noticeboard'];
+  }
+  return null;
+}
+
+function tutorialView() {
+  const step = openingDaysGuideStep();
+  const [title, description, action, label] = step ? step.slice(1) : guidedHints[state.day - 1];
+  return `<h2 id="dialog-title">Day ${state.day} guide</h2><p class="note"><strong>${title}</strong><small>${description}</small></p>
+    <div class="actions">${action && state.day > 1 && shopFeatureAvailable(action) ? `<button class="secondary" data-action="${action}">${label}</button>` : ''}
+    <form method="dialog"><button class="primary">Back to the shop</button></form></div>
+    <p class="intro">The guide also appears under the shop floor. You can hide it in Gameplay settings.</p>`;
+}
+
+function showTutorialPopup() {
+  if (!state.guidedStart || state.guideHidden || state.phase !== 'prep' || dialog.open ||
+      !tutorialPopupDays.has(state.day) || state.tutorialPopupDay >= state.day) return;
+  state.tutorialPopupDay = state.day;
+  showView('tutorial-note', document.querySelector('#shop-guide [data-action="tutorial-note"]'));
+  saveGame();
+}
+
+function showCatalogUnlock() {
+  if (!state.guidedStart || state.phase !== 'prep' || state.catalogNoticeDay >= state.day || dialog.open ||
+      !catalogReleases.some(release => release.day === state.day)) return;
+  state.catalogNoticeDay = state.day;
+  showView('catalog-unlock', door);
+  saveGame();
+}
+
+function catalogUnlockView() {
+  const release = catalogReleases.find(entry => entry.day === state.day);
+  return `<h2 id="dialog-title">New groceries · Day ${release.day}</h2>
+    <p class="intro">${release.name} have joined the shop catalog.</p>
+    <ul class="catalog catalog-reveal">${release.items.map(id => `<li><span class="catalog-icon" aria-hidden="true">${productShape(id)}</span>${products[id].name}</li>`).join('')}</ul>
+    ${release.note ? `<p class="note">${release.note}</p>` : ''}
+    <form method="dialog"><button class="primary">Got it</button></form>`;
+}
+
 function render(refreshDialog = true) {
   shopAudio.setOpen(state.phase === 'open');
   renderEnvironment();
+  const sign = document.querySelector('#store-sign');
+  document.querySelector('.shop-stage').dataset.floor = state.floorFinish;
+  renderQuestTracker();
+  sign.dataset.sign = state.storeSignStyle;
+  document.querySelector('#store-name').textContent = state.storeName || 'Corner Market';
+  for (const button of document.querySelectorAll('.scene-dock button[data-action]')) {
+    if (button !== findPlayer && button !== editLayout) button.hidden = !shopFeatureAvailable(button.dataset.action);
+  }
   renderRegisterPostcard();
   renderShopGuide();
   document.querySelector('#grocer-portrait').dataset.look = currentGrocerLook().key;
@@ -1713,10 +1994,16 @@ function render(refreshDialog = true) {
   document.querySelector('#wallet').textContent = money(state.wallet);
   document.querySelector('#flower-box').hidden = !state.flowerBox;
   document.querySelector('#floor-rug').classList.toggle('upgraded', state.runner);
-  document.querySelector('#overhead-runner').classList.toggle('upgraded', state.runner);
+  const runner = document.querySelector('#overhead-runner');
+  runner.hidden = !state.runner;
+  runner.classList.toggle('upgraded', state.runner);
   document.querySelector('#overhead-flowers').hidden = !state.flowerBox;
   document.querySelector('#overhead-bench').hidden = !state.coveredBench;
-  document.querySelector('#register-lamp').hidden = !state.registerLamp;
+  const registerLamp = document.querySelector('#register-lamp');
+  registerLamp.hidden = !state.registerLamp;
+  registerLamp.disabled = Boolean(layoutTool);
+  registerLamp.setAttribute('aria-pressed', String(state.registerLampLit));
+  registerLamp.title = state.registerLampLit ? 'Turn the register lamp off' : 'Turn the register lamp on';
   document.querySelector('#floor-letter-board').hidden = !state.letterBoard;
   const windowDisplay = document.querySelector('#stocking-window-display');
   windowDisplay.hidden = !state.windowDisplay;
@@ -1733,7 +2020,7 @@ function render(refreshDialog = true) {
   crate.disabled = !opening || state.unpacked;
   crate.classList.toggle('unpacked', state.unpacked);
   crate.parentElement.classList.toggle('active', !crate.disabled);
-  const remaining = state.delivery.reduce((sum, count) => sum + count, 0);
+  const remaining = state.delivery.reduce((sum, count, id) => sum + (catalogAvailable(id) ? count : 0), 0);
   document.querySelector('#crate-label').textContent = state.unpacked ? remaining + ' in stockroom' : 'Open stockroom crate';
   document.querySelector('#room-stock').textContent = remaining;
   document.querySelector('#phase').textContent = { prep: 'Prep', open: 'Open', close: 'Closed' }[state.phase];
@@ -1747,7 +2034,7 @@ function render(refreshDialog = true) {
   renderShoppers();
   renderWorkers();
   renderRegister();
-  if (dialogView && refreshDialog && !scanGesture && !scanAnimation && !['sound', 'staff'].includes(dialogView)) renderDialog();
+  if (dialogView && refreshDialog && !scanGesture && !scanAnimation && !['sound', 'staff', 'store-sign'].includes(dialogView)) renderDialog();
 }
 
 function renderRegister() {
@@ -1765,7 +2052,11 @@ function renderRegister() {
     if (worker.role === 'cashier' && worker.ready) facePoint(worker, [queueSpots[0][0], worker.point[1]]);
   }
   const staffed = state.autoCashier && [...workers.values()].some(worker => worker.role === 'cashier' && worker.ready);
+  renderStockBasket();
   till.disabled = Boolean(layoutTool) || opening || (shopping && (!customer || Boolean(checkoutApproach)));
+  const checkout = document.querySelector('#quick-checkout');
+  checkout.disabled = till.disabled;
+  checkout.textContent = customer ? 'Checkout · ' + customer.name : 'Checkout';
   till.setAttribute('aria-label', shopping ? 'Serve customer at the register' : 'Shift summary');
   document.querySelector('#overview-till-label').textContent = customer
     ? 'Serve ' + customer.name : shopping ? 'Register' : 'Shift summary';
@@ -1786,6 +2077,9 @@ function renderRegister() {
 function activeShiftAlerts() {
   if (state.phase !== 'open') return [];
   const alerts = [];
+  if (state.eveningSpecial?.day === state.day && shopLight() === 'evening') {
+    alerts.push({action: 'evening-special', label: 'Evening special · ' + products[state.eveningSpecial.id].name});
+  }
   const event = eventFor(state.day);
   if (event) alerts.push({action: 'calendar', label: event.name + ' today'});
   const arrivals = state.visitors.filter(index => state.orders?.[index]).length;
@@ -1822,6 +2116,7 @@ function activeShiftAlerts() {
 }
 
 function renderShiftAlerts() {
+  renderShiftControls();
   const alerts = activeShiftAlerts().filter(item => shopFeatureAvailable(item.action));
   const markup = alerts.map(({action, id, label}) =>
     `<button type="button" class="shift-alert" data-action="${action}"${id === undefined ? '' : ' data-id="' + id + '"'}>${label}</button>`
@@ -1831,6 +2126,25 @@ function renderShiftAlerts() {
     shiftAlerts.dataset.markup = markup;
     shiftAlerts.innerHTML = markup;
   }
+}
+
+function renderShiftControls() {
+  const controls = document.querySelector('#shift-controls');
+  const portraits = document.querySelector('#shift-portraits');
+  controls.hidden = state.phase !== 'open' || Boolean(layoutTool);
+  const shoppers = !controls.hidden && shopFeatureAvailable('shopper-chat') ? [...activeShoppers.values()]
+    .filter(shopper => shopper.arrived && !shopper.departed && !shopliftAt(shopper.index, 'leaving'))
+    .sort((a, b) => Number(b.ready) - Number(a.ready) || a.index - b.index) : [];
+  const markup = shoppers.map(shopper => {
+    const name = neighbors[shopper.neighborIndex].name;
+    const profile = regularProfiles[name] ?? {sprite: shopperSprite(shopper.neighborIndex), accent: '#a6ac79'};
+    return `<button class="secondary shift-portrait" data-action="shopper-chat" data-id="${shopper.index}"
+      aria-label="Talk to ${name}${shopper.ready ? ', waiting at checkout' : ''}">${portraitView(profile)}<span>${name}</span></button>`;
+  }).join('');
+  portraits.hidden = !markup;
+  if (portraits.dataset.markup === markup) return;
+  portraits.dataset.markup = markup;
+  portraits.innerHTML = markup;
 }
 
 function fixtureItems(items, capacity = fixtureCapacity) {
@@ -1888,11 +2202,12 @@ function renderOverviewShelves() {
     const element = live || editFixtures ? 'button' : 'div';
     const featured = featuresFor(state.day).some(feature => feature.fixture === index);
     const capacity = capacityFor(kind);
+    const basketReady = live && state.playerStock.some(id => canQueueStock(index, id, true));
     const label = shopProjects.find(project => project.kind === kind)?.shortName ?? fixtureName(index).replace('Display table', 'Table');
     const action = editFixtures
       ? ` type="button" data-action="layout-fixture" data-id="${index}" aria-pressed="${movingFixture === index}" aria-label="${fixtureName(index)}, Aisle ${fixtureSection(index) + 1}"${placingStored ? ' disabled' : ''}`
-      : live ? ` type="button" data-action="fixture" data-id="${index}" aria-label="Inspect ${fixtureName(index)}, ${fixtureStockLabel(items)}"` : '';
-    return `<${element} class="map-shelf fixture-${kind}${featured ? ' featured-table' : ''}${refillFirst ? ' priority-fixture' : ''}" data-stock="${fixtureStockLevel(items.length, capacity)}" style="--map-x:${x / 100};--y:${y}%"${action}>
+      : live ? ` type="button" data-action="fixture" data-id="${index}" aria-label="${basketReady ? 'Stock from your basket in' : 'Inspect'} ${fixtureName(index)}, ${fixtureStockLabel(items)}"` : '';
+    return `<${element} class="map-shelf fixture-${kind}${featured ? ' featured-table' : ''}${refillFirst ? ' priority-fixture' : ''}${basketReady ? ' basket-target' : ''}" data-stock="${fixtureStockLevel(items.length, capacity)}" style="--map-x:${x / 100};--y:${y}%"${action}>
       <span class="map-items" style="--fixture-columns:${fixtureColumns(capacity)}" aria-hidden="true">${fixtureItems(items, capacity)}</span>
       <span class="map-tag"><span>${featured ? '★ ' : ''}${label}</span>${fixtureStockBadge(items.length, capacity)}</span>
     </${element}>`;
@@ -1963,8 +2278,22 @@ function decorationMark(kind, label = '') {
   return `<span class="decor-mark decor-${kind}" aria-hidden="true">${label}</span>`;
 }
 
+function earnedGiftDecorations() {
+  return Object.keys(state.celebrations).flatMap(name => neighborCelebrations[name]?.gift ?? []);
+}
+
+function floorDecorationAvailable(kind) {
+  if (kind === 'herbs') return state.followups[2]?.stage === 'done';
+  return Object.hasOwn(decorNames, kind) && (!celebrationGifts.has(kind) || earnedGiftDecorations().includes(kind));
+}
+
+function storefrontDecorationAvailable(kind) {
+  return storefrontDecor.items.includes(kind) || earnedGiftDecorations().includes(kind);
+}
+
 function decorationPalette(area, tool, action) {
-  return `<div class="decoration-palette" role="group" aria-label="${area.title} choices">${area.items.map(kind =>
+  const choices = area === storefrontDecor ? [...area.items, ...earnedGiftDecorations()] : area.items;
+  return `<div class="decoration-palette" role="group" aria-label="${area.title} choices">${choices.map(kind =>
     `<button type="button" class="secondary" data-action="${action}" data-id="${kind}" aria-pressed="${kind === tool}">
       <span class="decoration-sample">${decorationMark(kind)}</span>${decorNames[kind]}</button>`
   ).join('')}</div>`;
@@ -1982,23 +2311,39 @@ function decorationScene(area, placements, tool, action) {
   }).join('');
 }
 
-function windowDisplayArt() {
+function windowDisplaySnapshot() {
   const feature = featuresFor(planningDay()).find(entry => state.fixtures[entry.fixture]?.kind === 'table' && state.fixtures[entry.fixture].spot !== null);
   const theme = feature ? featureThemes[feature.theme] : null;
   const groceries = feature ? [...new Set(state.fixtures[feature.fixture].items.filter(id => theme.items.includes(id)))].slice(0, 4) : [];
-  return `<div class="window-display-card"><strong>${theme?.name ?? 'Corner Market'}</strong>
+  return {theme: feature?.theme ?? null, groceries};
+}
+
+function windowDisplayArt({theme, groceries} = windowDisplaySnapshot()) {
+  return `<div class="window-display-card"><strong>${featureThemes[theme]?.name ?? 'Corner Market'}</strong>
     ${groceries.length ? `<div aria-hidden="true">${groceries.map(id => `<span>${productShape(id)}</span>`).join('')}</div>` : ''}</div>`;
+}
+
+function storefrontSnapshot() {
+  return {light: shopLight(), weather: weatherForDay(state.day), placements: {...state.storefrontDecor},
+    display: state.windowDisplay ? windowDisplaySnapshot() : null, bench: state.coveredBench,
+    postcard: state.postcardDisplays.storefront, name: state.storeName || 'Corner Market'};
+}
+
+function storefrontScene(photo, tool = null, showSign = false) {
+  return `<div class="storefront-scene" data-light="${photo.light}" data-weather="${photo.weather}" aria-label="Shop exterior">
+    ${decorationScene(storefrontDecor, photo.placements, tool, 'storefront-place')}
+    ${showSign ? `<strong class="photo-shop-sign">${escapeText(photo.name)}</strong>` : ''}
+    ${photo.display ? `<div class="storefront-window-display">${windowDisplayArt(photo.display)}</div>` : ''}
+    ${photo.bench ? '<div class="comfort-bench storefront-bench" role="img" aria-label="Covered bench"><span></span></div>' : ''}
+    ${postcardArt(photo.postcard, 'storefront-postcard')}</div>`;
 }
 
 function storefrontView() {
   const editable = state.phase !== 'open';
   const tool = editable ? storefrontDecorTool : null;
   return `<h2 id="dialog-title">Storefront</h2>
-    <div class="storefront-scene" data-light="${shopLight()}" data-weather="${weatherForDay(state.day)}" aria-label="Corner Market exterior">
-      ${decorationScene(storefrontDecor, state.storefrontDecor, tool, 'storefront-place')}
-      ${state.windowDisplay ? `<div class="storefront-window-display">${windowDisplayArt()}</div>` : ''}
-      ${state.coveredBench ? '<div class="comfort-bench storefront-bench" role="img" aria-label="Covered bench"><span></span></div>' : ''}
-      ${postcardArt(state.postcardDisplays.storefront, 'storefront-postcard')}</div>
+    ${storefrontScene(storefrontSnapshot(), tool)}
+    <div class="actions"><button class="secondary" data-action="open-photo">Photo mode</button></div>
     ${editable ? `<div class="actions"><button class="secondary" data-action="storefront-decorate" aria-expanded="${Boolean(tool)}">${tool ? 'Done decorating' : 'Decorate storefront'}</button></div>
       ${tool ? `<p class="intro">Choose a decoration and tap a spot. Tap it again to remove it.</p>
         ${decorationPalette(storefrontDecor, tool, 'storefront-tool')}` : ''}`
@@ -2016,6 +2361,51 @@ function placeDecoration(placements, slot, kind, spotName) {
   return 'Placed ' + label + ' at ' + spotName + '.';
 }
 
+function windowView() {
+  const weather = weatherTypes[weatherForDay(state.day)];
+  const tomorrow = weatherTypes[weatherForDay(state.day + 1)];
+  return `<h2 id="dialog-title">Look outside</h2>
+    ${storefrontScene(storefrontSnapshot())}
+    <div class="window-forecast"><p class="note"><strong>Now · ${shopTime()} · ${weather.label}</strong><small>${weather.forecast}</small></p>
+    <p class="note"><strong>Tomorrow · ${tomorrow.label}</strong><small>${tomorrow.forecast}</small></p></div>
+    <div class="actions"><button class="secondary" data-action="storefront">Visit storefront</button></div>`;
+}
+
+function shopperChatView() {
+  const {index, position, topic, reply: response} = shopperConversation;
+  const neighbor = neighbors[index];
+  const profile = regularProfiles[neighbor.name];
+  const firstWish = wishList(index)[0];
+  const item = products[firstWish];
+  const shopping = item?.name.toLowerCase();
+  const reply = response || (topic === 'groceries' ? shopping ? 'I came in hoping to pick up ' + shopping + '.' : 'I’m just having a look around.'
+    : topic === 'hello' ? tastingRemark(index) || casualRemark(index, 101) : '“' + (neighbor.greeting?.replace(/[“”]/g, '') ?? 'Nice to see you.') + '”');
+  const shelf = state.fixtures.findIndex(fixture => fixture.spot !== null && fixture.items.includes(firstWish));
+  const alternatives = shopAlternatives(activeShoppers.get(position));
+  return `<h2 id="dialog-title">Talk to ${neighbor.name}</h2>
+    <div class="customer-message conversation-reply" role="status">
+      ${profile ? portraitView(profile) : ''}<div><strong>${profile?.role ?? personalityFor(index).name}</strong><p>${escapeText(reply)}</p></div>
+    </div>
+    <div class="actions"><button class="secondary" data-action="chat-hello" aria-pressed="${topic === 'hello'}">Say hello</button>
+      <button class="secondary" data-action="chat-groceries" aria-pressed="${topic === 'groceries'}">Ask what they’re looking for</button>
+      ${shelf >= 0 ? `<button class="secondary" data-action="chat-point" data-id="${shelf}">Point out ${fixtureName(shelf)}</button>` : ''}</div>
+    ${alternatives.length ? `<div class="actions" aria-label="Suggest a substitute">${alternatives.map(id =>
+      `<button class="secondary" data-action="recommend-shop" data-id="${id}">Suggest ${products[id].name} · ${money(salePrice({index}, id))}</button>`).join('')}</div>` : ''}`;
+}
+
+function shopAlternatives(shopper) {
+  if (!shopper || shopper.collecting || shopper.ready || shopper.departed) return [];
+  const index = shopper.neighborIndex;
+  const items = state.orders?.[index];
+  if (!items || state.shopSuggestions[index] !== undefined || state.bundleOrders[index] ||
+      pickupOrders(state.day).some(order => order.shopper === index)) return [];
+  const missing = wishList(index).find(id => !items.includes(id) && stockOnShelves(id) === 0);
+  if (missing === undefined) return [];
+  const available = regularReservations(index);
+  const budget = shopperBudget(index) - basketTotal({index, basket: items});
+  return products.flatMap((_, id) => available[id] > 0 && !items.includes(id) && categoryFor(id) === categoryFor(missing) &&
+    salePrice({index}, id) <= Math.min(budget, shopperPriceLimit(index, id)) ? [id] : []).slice(0, 2);
+}
 const motionPreference = matchMedia('(prefers-reduced-motion: reduce)');
 const wait = duration => new Promise(resolve => setTimeout(resolve, duration));
 
@@ -2216,7 +2606,6 @@ async function checkShelfPrice(shopper, rejection) {
   if (!await visitFixture(shopper, rejection.fixture)) return false;
   const [shelfX] = fixtureLocation(rejection.fixture);
   facePoint(shopper, [shelfX, shopper.point[1]]);
-  clearShopperChatter(shopper);
   const tag = document.createElement('span');
   tag.className = 'shopper-price-check';
   tag.innerHTML = `<strong>${products[rejection.id].name} · ${money(rejection.price ?? salePrice({index: shopper.neighborIndex}, rejection.id))}</strong><small>${rejection.reason === 'budget' ? 'Over budget' : 'Too pricey'}</small>`;
@@ -2227,6 +2616,7 @@ async function checkShelfPrice(shopper, rejection) {
 }
 
 function clearShopperChatter(shopper) {
+  clearTimeout(shopper.chatterTimer);
   shopper.chatter?.remove();
   shopper.chatter = null;
 }
@@ -2245,19 +2635,27 @@ function showShopperChatter(shopper) {
   }
   const memory = state.shopperMemories[index];
   const remark = memory?.day < state.day && (!memory.heard || memory.heard === state.day) ? rememberedRemark(index) : '';
-  if (!remark && marketRoll(state.day, index, 93, 3) !== 0) return;
+  const taste = state.shopperTastes[index];
+  const callback = !remark && !taste?.heard ? tastingRemark(index) : '';
+  if (!remark && !callback && marketRoll(state.day, index, 93, 3) !== 0) return;
+  const line = remark || callback || casualRemark(index, 94);
+  const newLine = !remark || !memory.heard;
+  if (callback) taste.heard = true;
+  if (newLine) {
+    state.recentShopperRemarks = [{index, day: state.day, remark: line}, ...state.recentShopperRemarks].slice(0, 8);
+  }
   if (remark && !memory.heard) {
     memory.heard = state.day;
-    state.recentShopperRemarks = [{index, day: state.day, remark}, ...state.recentShopperRemarks].slice(0, 3);
     leaveNeighborLetter(index, memory, remark);
-    saveGame();
   }
+  if (newLine) saveGame();
+  clearShopperChatter(shopper);
   const bubble = document.createElement('span');
   bubble.className = 'shopper-chatter';
-  bubble.textContent = remark || casualRemark(index, 94);
+  bubble.textContent = line;
   shopper.chatter = bubble;
   shopper.sprite.append(bubble);
-  setTimeout(() => clearShopperChatter(shopper), remark ? 4800 : 2400);
+  shopper.chatterTimer = setTimeout(() => clearShopperChatter(shopper), shopperSpeechTime(line));
 }
 
 async function leaveShop(shopper) {
@@ -2276,7 +2674,7 @@ function shopliftAt(position, status) {
 function removeShopliftTarget(shopper) {
   shopper.catchButton?.remove();
   shopper.catchButton = null;
-  shopper.sprite.setAttribute('aria-hidden', 'true');
+  if (!shopper.sprite.querySelector('.shopper-talk')) shopper.sprite.setAttribute('aria-hidden', 'true');
 }
 
 async function interceptableExit(shopper, neighbor) {
@@ -2369,6 +2767,11 @@ async function shopForBasket(shopper, neighbor, delay) {
   for (const rejection of rejections) {
     if (!await checkShelfPrice(shopper, rejection)) return;
   }
+  while (dialogView === 'shopper-chat' && shopperConversation?.position === shopper.index && shopperIsActive(shopper)) {
+    await wait(200);
+  }
+  if (!shopperIsActive(shopper)) return;
+  shopper.collecting = true;
   if (!neighbor.basket.length) {
     if (!rejections.length) {
       if (!await walkTo(shopper, [37, 75])) return;
@@ -2457,10 +2860,13 @@ function admitDueShoppers() {
     if (activeShoppers.has(index)) return;
     if (!state.orders?.[neighbor.index] && state.shiftElapsed < arrivalOffset(index, state.visitors.length, state.shiftPeriod)) return;
     const sprite = document.createElement('div');
-    sprite.setAttribute('aria-hidden', 'true');
     sprite.className = 'overhead-shopper' + regularCharacterClass(neighbor);
     sprite.style.setProperty('--sprite-x', spritePosition(shopperSprite(neighbor.index)));
     sprite.innerHTML = floorCharacter(neighbor.name);
+    if (shopFeatureAvailable('shopper-chat')) {
+      sprite.querySelector('.name').outerHTML = `<button type="button" class="name shopper-talk" data-action="shopper-chat" data-id="${index}"
+        aria-haspopup="dialog" aria-label="Talk to ${neighbor.name}" title="Talk to ${neighbor.name}">${neighbor.name}<span aria-hidden="true"> ···</span></button>`;
+    }
     const shopper = {sprite, index, neighborIndex: neighbor.index, ready: false};
     activeShoppers.set(index, shopper);
     placeShopper(shopper, entrance, 0);
@@ -2474,6 +2880,7 @@ async function departWithGroceries(shopper, items, pickedUp = false) {
   if (!shopper) return;
   activeShoppers.delete(shopper.index);
   departingShoppers.add(shopper);
+  shopper.sprite.querySelector('.shopper-talk')?.remove();
   shopper.sprite.classList.add('carrying-groceries');
   shopper.sprite.querySelector('.shopper-basket').innerHTML = paperBag(items);
   const canWalk = () => departingShoppers.has(shopper) && state.phase !== 'prep';
@@ -2512,19 +2919,28 @@ function regularCharacterClass(person) {
 }
 
 function availableRoomStock(id) {
-  return state.delivery[id] - state.stockJobs.filter(job => job.product === id).length;
+  return state.delivery[id] - state.stockJobs.filter(job => job.product === id && !job.fromBasket).length;
 }
 
-function canQueueStock(fixtureIndex, id) {
+function availableBasketStock(id) {
+  return state.playerStock.filter(product => product === id).length -
+    state.stockJobs.filter(job => job.fromBasket && job.product === id).length;
+}
+
+function fixtureFreeStockSpace(index) {
+  return capacityFor(state.fixtures[index].kind) - state.fixtures[index].items.length -
+    state.stockJobs.filter(job => job.fixture === index).length;
+}
+
+function canQueueStock(fixtureIndex, id, fromBasket = false) {
   const fixture = state.fixtures[fixtureIndex];
-  return state.phase === 'open' && canDisplay(fixture?.kind, id) && productAvailable(id) &&
-    fixture.spot !== null && availableRoomStock(id) > 0 &&
-    fixture.items.length + state.stockJobs.filter(job => job.fixture === fixtureIndex).length < capacityFor(fixture.kind);
+  return state.phase === 'open' && fixture && fixture.spot !== null && canDisplay(fixture.kind, id) && productAvailable(id) &&
+    (fromBasket ? availableBasketStock(id) : availableRoomStock(id)) > 0 && fixtureFreeStockSpace(fixtureIndex) > 0;
 }
 
-function addStockJob(fixture, product, worker) {
-  if (!canQueueStock(fixture, product)) return false;
-  state.stockJobs.push({ id: state.nextJob++, fixture, product, worker });
+function addStockJob(fixture, product, worker, fromBasket = false) {
+  if (!canQueueStock(fixture, product, fromBasket)) return false;
+  state.stockJobs.push({ id: state.nextJob++, fixture, product, worker, fromBasket });
   if (worker === 'player') {
     const counts = countItems(state.fixtures[fixture].items);
     const pending = state.stockJobs.filter(job => job.fixture === fixture && job.product === product).length;
@@ -2532,6 +2948,38 @@ function addStockJob(fixture, product, worker) {
     targets[product] = Math.max(targets[product] ?? 0, (counts[product] ?? 0) + pending);
   }
   return true;
+}
+
+function returnBasketItem(id) {
+  const index = state.playerStock.indexOf(id);
+  if (index < 0 || availableBasketStock(id) <= 0) return false;
+  state.playerStock.splice(index, 1);
+  state.delivery[id]++;
+  return true;
+}
+
+function renderStockBasket() {
+  const panel = document.querySelector('#stock-basket');
+  const carrying = state.phase === 'open' && state.playerStock.length > 0;
+  panel.hidden = !carrying;
+  if (!carrying) return;
+  const names = Object.entries(countItems(state.playerStock)).map(([id, units]) => products[id].name + ' × ' + units);
+  const label = `Stock basket ${state.playerStock.length}/${playerBasketCapacity}`;
+  const pending = state.stockJobs.filter(job => job.fromBasket).length;
+  const details = names.join(' · ') + (pending ? ' · ' + pending + ' on the way to shelves' : ' · Tap a highlighted shelf');
+  if (panel.dataset.details === details) return;
+  panel.dataset.details = details;
+  panel.querySelector('strong').textContent = label;
+  panel.querySelector('small').textContent = details;
+}
+
+function renderPlayerStockBasket(worker) {
+  const basket = worker.sprite.querySelector('.player-stock-basket');
+  const stock = state.playerStock.join(',');
+  if (basket.dataset.stock === stock) return;
+  basket.dataset.stock = stock;
+  basket.hidden = !state.playerStock.length;
+  basket.innerHTML = state.playerStock.map(id => `<span>${productShape(id)}</span>`).join('');
 }
 
 function staffStockOrder() {
@@ -2605,17 +3053,23 @@ function queuePlayerWalk(destination) {
   renderRegister();
 }
 
-function walkToInteraction(action, index) {
+function walkToFixture(index) {
   if (state.phase !== 'open' || layoutTool) return;
-  if (action === 'fixture') {
-    if (!state.fixtures[index] || state.fixtures[index].spot === null) return;
-    const [x, y] = fixtureLocation(index);
-    const section = fixtureSection(index);
-    const lane = sectionLane(section);
-    queuePlayerWalk({name: fixtureName(index), section, point: [lane + (x < lane ? -2 : 2), y]});
-  } else if (action === 'stockroom') {
-    queuePlayerWalk({name: 'the stockroom', area: action, point: stockroomPoint});
-  }
+  if (!state.fixtures[index] || state.fixtures[index].spot === null) return;
+  const [x, y] = fixtureLocation(index);
+  const section = fixtureSection(index);
+  const lane = sectionLane(section);
+  queuePlayerWalk({name: fixtureName(index), section, point: [lane + (x < lane ? -2 : 2), y]});
+}
+
+function playerAtStockroom() {
+  const player = workers.get('player');
+  return player && !player.working && stockroomPoint.every((value, axis) => player.arrivedPoint[axis] === value);
+}
+
+function visitStockroom(trigger) {
+  if (state.phase !== 'open' || playerAtStockroom()) showView('stockroom', trigger);
+  else queuePlayerWalk({name: 'the stockroom', area: 'stockroom', point: stockroomPoint, trigger});
 }
 
 function beginCheckout(trigger) {
@@ -2744,12 +3198,17 @@ async function walkPlayerTo(worker, destination) {
       checkoutApproach = null;
       if (isAtRegister(worker) && state.phase === 'open' && state.served === position && activeShoppers.get(position)?.ready) showView('till', trigger);
     }
+    if (destination.area === 'stockroom' && !dialog.open) showView('stockroom', destination.trigger);
   }
   renderWorkers();
   renderRegister();
 }
 
 async function runStockTrip(worker, job) {
+  if (job.fromBasket) {
+    await runBasketStock(worker, job.fixture);
+    return;
+  }
   const section = fixtureSection(job.fixture);
   const lane = sectionLane(section);
   const [x, y] = fixtureLocation(job.fixture);
@@ -2780,18 +3239,49 @@ async function runStockTrip(worker, job) {
   const fixture = state.fixtures[job.fixture];
   await transferOnFloor(productShape(job.product), carryPoint(worker), fixtureItemPoint(job.fixture, fixture.items.length));
   if (!workerActive(worker)) return;
-  state.delivery[job.product]--;
-  fixture.items.push(job.product);
+  completeStockJob(job);
+  finishStockTrip(worker, product + ' stocked in ' + fixtureName(job.fixture) + '.');
+}
+
+function completeStockJob(job) {
+  if (job.fromBasket) state.playerStock.splice(state.playerStock.indexOf(job.product), 1);
+  else state.delivery[job.product]--;
+  state.fixtures[job.fixture].items.push(job.product);
   const feature = featuresFor(state.day).find(entry => entry.fixture === job.fixture);
   if (feature?.fixture === job.fixture && feature.items && featureThemes[feature.theme].items.includes(job.product) &&
       !feature.items.includes(job.product)) feature.items.push(job.product);
   state.stockJobs = state.stockJobs.filter(other => other.id !== job.id);
+}
+
+function finishStockTrip(worker, message) {
   shopAudio.play('cardboard');
   worker.working = false;
   setStaffTask(worker, '');
-  if (worker.key === 'player') statusMessage = product + ' stocked in ' + fixtureName(job.fixture) + '.';
+  if (worker.key === 'player') statusMessage = message;
   saveGame();
   render(!manualCheckoutOpen());
+}
+
+async function runBasketStock(worker, index) {
+  const [x, y] = fixtureLocation(index);
+  const section = fixtureSection(index);
+  const lane = sectionLane(section);
+  const from = shopperSection(worker);
+  const across = from === section ? [] : [[sectionLane(from), 15], [lane, 15]];
+  setStaffTask(worker, 'Taking the basket to ' + fixtureName(index) + '.');
+  if (!await walkWorker(worker, [...leaveServiceArea(worker), ...across, [lane + (x < lane ? -2 : 2), y]])) return;
+  facePoint(worker, [x, y]);
+  const fixture = state.fixtures[index];
+  let stocked = 0;
+  for (const job of state.stockJobs.filter(entry => entry.worker === 'player')) {
+    if (!job.fromBasket || job.fixture !== index) break;
+    await transferOnFloor(productShape(job.product), carryPoint(worker), fixtureItemPoint(index, fixture.items.length));
+    if (!workerActive(worker)) return;
+    completeStockJob(job);
+    stocked++;
+    renderPlayerStockBasket(worker);
+  }
+  finishStockTrip(worker, `Stocked ${stocked} ${stocked === 1 ? 'item' : 'items'} in ${fixtureName(index)}.`);
 }
 
 async function takeRegister(worker) {
@@ -2825,7 +3315,7 @@ function renderWorkers() {
         sprite.dataset.look = appearance.look;
         sprite.style.setProperty('--sprite-x', spritePosition(appearance.sprite));
       }
-      sprite.innerHTML = floorCharacter(name);
+      sprite.innerHTML = floorCharacter(name) + (actor.key === 'player' ? '<span class="player-stock-basket" hidden></span>' : '');
       worker = { ...actor, sprite, ready: false, working: false };
       workers.set(actor.key, worker);
       const start = actor.role === 'stocker' ? stockerStartPoints[number - 1] : actor.role === 'player' ? entrance : stockroomPoint;
@@ -2837,6 +3327,7 @@ function renderWorkers() {
       const look = currentGrocerLook();
       worker.sprite.dataset.look = look.key;
       worker.sprite.style.setProperty('--sprite-x', spritePosition(look.sprite));
+      renderPlayerStockBasket(worker);
     }
     if (worker.role === 'cashier' || worker.working || (worker.key === 'player' && manualCheckoutOpen())) continue;
     let job = worker.key === 'player' && checkoutApproach ? null : state.stockJobs.find(item => item.worker === worker.key);
@@ -2892,7 +3383,15 @@ function maybeAutoCheckout() {
     saveGame();
     render();
     announcement.textContent = statusMessage;
-  }, staffRoles.cashier.delays[cashier.level - 1] * (state.registerLamp ? .8 : 1));
+  }, staffRoles.cashier.delays[cashier.level - 1] * (state.registerLamp && state.registerLampLit ? .8 : 1));
+}
+
+function panelNavigation(scope, tabs, label = 'Sections') {
+  const active = tabs.some(([key]) => key === dialogPanels[scope]) ? dialogPanels[scope] : tabs[0][0];
+  const markup = tabs.length > 1 ? `<div class="panel-nav" role="group" aria-label="${label}">
+    ${tabs.map(([key, name]) => `<button type="button" class="secondary" data-action="panel-tab" data-scope="${scope}"
+      data-id="${key}" aria-pressed="${key === active}" aria-controls="dialog-panel">${name}</button>`).join('')}</div>` : '';
+  return {active, markup};
 }
 
 function renderDialog() {
@@ -2903,23 +3402,30 @@ function renderDialog() {
     appearance: appearanceView, display: displayView, features: featuresView, community: communityView,
     calendar: calendarView, bundles: bundlesView, specialties: specialtiesView,
     ledger: ledgerView, market: marketView, planner: plannerView, projects: projectsView, gameplay: gameplayView,
-    'supplier-cart': supplierCartView, bakery: bakeryView, storefront: storefrontView, scrapbook: scrapbookView };
+    'supplier-cart': supplierCartView, bakery: bakeryView, storefront: storefrontView, scrapbook: scrapbookView,
+    'catalog-unlock': catalogUnlockView, 'store-sign': storeSignView, neighborhood: neighborhoodView, quests: questsView,
+    'evening-special': eveningSpecialView, photo: photoView, 'window-view': windowView, 'shopper-chat': shopperChatView,
+    'tutorial-note': tutorialView };
   const view = views[dialogView] || (state.phase === 'open' ? checkoutView : closeView);
-  const back = dialogTrigger?.dataset?.action === 'menu' && dialogView !== 'menu'
-    ? '<div class="actions"><button class="secondary" data-action="menu">Back to menu</button></div>' : '';
   const openHelp = dialog.dataset.view === dialogView && dialogContent.querySelector('.shop-help')?.open;
-  dialogContent.innerHTML = view() + back;
+  const openMarketDetails = dialog.dataset.view === 'market' && dialogView === 'market' && dialogContent.querySelector('.market-extra')?.open;
+  dialogContent.innerHTML = view();
+  if (openMarketDetails && dialogContent.querySelector('.market-extra')) dialogContent.querySelector('.market-extra').open = true;
   const help = shopHelp[dialogView];
   if (help) dialogContent.querySelector('h2')?.insertAdjacentHTML('afterend',
-    `<details class="shop-help"${openHelp ? ' open' : ''}><summary>How this works</summary><p>${help}</p></details>`);
+    `<details class="shop-help"${openHelp ? ' open' : ''}><summary>Help</summary><p>${help}</p></details>`);
+  dialogTitle.replaceChildren(...dialogContent.querySelectorAll('#dialog-title'));
+  dialog.querySelector('.dialog-back').hidden = !dialogTrail.length || ['till', 'checkout', 'terminal'].includes(dialogView);
   for (const button of dialogContent.querySelectorAll('button[data-action]')) {
     if (!shopFeatureAvailable(button.dataset.action)) button.hidden = true;
     else if (shopHelp[button.dataset.action]) button.title = shopHelp[button.dataset.action];
   }
   dialog.dataset.view = dialogView;
   dialog.classList.toggle('market-dialog', dialogView === 'market');
+  dialog.classList.toggle('dock-dialog', !['till', 'checkout', 'terminal', 'catalog-unlock', 'fixture'].includes(dialogView));
   if (dialogView === 'market') scheduleMarketArrival();
   if (dialogView === 'terminal') dialogContent.querySelector('#card-total').value = cardEntry;
+  if (dialogView === 'store-sign') dialogContent.querySelector('#store-name-field').value = state.storeName || 'Corner Market';
   if (dialogView === 'price-editor') dialogContent.querySelector('#price-total').value = priceDraft;
   if (dialogView === 'bundles' && state.phase !== 'open') {
     dialogContent.querySelector('#bundle-name').value = bundleDraft?.name ?? '';
@@ -2929,26 +3435,89 @@ function renderDialog() {
 
 function menuView() {
   const sections = [
-    ['Run the shop', [
-      ['planner', 'Planner'], ['farmer', 'Suppliers'], ['prices', 'Prices'], ['bakery', 'Bakery'], ['forecast', 'Forecast'],
-      ['staff', 'Staff'], ['upgrades', 'Upgrades'], ['storefront', 'Storefront'], ['features', 'Featured display'], ['bundles', 'Custom bundles'],
+    ['shop', 'Shop', [
+      ['Plan & stock', [['planner', 'Planner'], ['forecast', 'Forecast & preorders'], ['restock', 'Restock'], ['farmer', 'Suppliers'], ['prices', 'Prices']]],
+      ['Run your shop', [['staff', 'Staff'], ['bakery', 'Bakery'], ['bundles', 'Custom bundles'], ['evening-special', 'Evening special']]],
     ]],
-    ['Neighborhood and progress', [
-      ['market', 'Weekend markets'], ['calendar', 'Neighborhood calendar'], ['community', 'Community orders'], ['board', 'Noticeboard'],
-      ['projects', 'Shop projects'], ['specialties', 'Shop specialties'], ['departments', 'Departments'], ['ledger', 'Shop ledger'], ['journal', 'Journal'],
-      ['scrapbook', 'Shop scrapbook'],
+    ['design', 'Design', [
+      ['Shop & displays', [['upgrades', 'Shop upgrades'], ['projects', 'Shop projects'], ['storefront', 'Storefront'], ['features', 'Featured display'], ['store-sign', 'Shop name and sign']]],
     ]],
-    ['Settings', [['appearance', 'Appearance'], ['display', 'Display'], ['sound', 'Sound'], ['gameplay', 'Gameplay']]],
+    ['neighbors', 'Neighborhood', [
+      ['Local life', [['board', 'Noticeboard'], ['calendar', 'Calendar'], ['community', 'Community orders'], ['market', 'Weekend markets'], ['quests', 'Weekly quests']]],
+    ]],
+    ['progress', 'Progress', [
+      ['Milestones & memories', [['ledger', 'Shop ledger'], ['departments', 'Department reputation'], ['specialties', 'Shop specialties'], ['journal', 'Journal'], ['scrapbook', 'Scrapbook']]],
+    ]],
+    ['settings', 'Settings & saves', [
+      ['Preferences', [['appearance', 'Appearance'], ['display', 'Display'], ['sound', 'Sound'], ['gameplay', 'Gameplay']]],
+    ]],
   ];
-  return `<h2 id="dialog-title">Shop menu</h2>${sections.map(([name, options]) => [name, options.filter(([action]) => shopFeatureAvailable(action))]).filter(([, options]) => options.length).map(([name, options]) =>
-    `<section class="menu-section"><h3>${name}</h3><div class="game-menu">${options.map(([action, label]) =>
-      `<button class="secondary" data-action="${action}">${label}</button>`).join('')}</div></section>`).join('')}
-    <div class="save-menu">
+  const available = sections.filter(([, , groups]) => groups.some(([, links]) => links.some(([action]) => shopFeatureAvailable(action))));
+  const {active, markup} = panelNavigation('menu', available, 'Shop menu sections');
+  const groups = available.find(([key]) => key === active)[2];
+  return `<h2 id="dialog-title">Shop menu</h2>${markup}<div id="dialog-panel">
+    ${groups.map(([heading, links]) => menuGroup(heading, links)).join('')}
+    ${active === 'settings' ? `<div class="save-menu"><h3>Save and exit</h3>
       <p class="intro">${showcaseProfile ? 'Demo save' : 'Save slot ' + slotNumber} · ${launchSave.status === 'blocked' ? 'Saving unavailable' : 'Autosave on this device'}</p>
       <div class="actions"><button class="secondary" data-action="save-now">Save now</button>
+        <button class="secondary" data-action="save-export">Export backup</button>
         <button class="primary" data-action="save-title">Save &amp; return to title</button></div>
       <p class="intro" id="save-feedback" role="status" hidden></p>
-    </div>`;
+    </div>` : ''}</div>`;
+}
+
+function menuGroup(heading, links) {
+  const options = links.filter(([action]) => shopFeatureAvailable(action));
+  return options.length ? `<section class="menu-section">${heading ? `<h3>${heading}</h3>` : ''}
+    <div class="game-menu">${options.map(([action, label]) => menuLink(action, label)).join('')}</div></section>` : '';
+}
+
+function menuLink(action, label) {
+  return `<button class="secondary menu-tile" data-action="${action}"><span aria-hidden="true">${menuIcons[action] ?? '•'}</span><span>${label}</span></button>`;
+}
+
+function eveningSpecialView() {
+  const day = planningDay();
+  const special = state.eveningSpecial?.day === day ? state.eveningSpecial : null;
+  const editable = state.phase !== 'open' || shopLight() !== 'evening';
+  const rows = products.flatMap((product, id) => {
+    const stock = stockOnShelves(id);
+    if (!stock || !productAvailable(id, day)) return [];
+    const price = state.phase === 'open' ? retailPrice(id) : priceForOpening(id);
+    return [`<li class="catalog-row upgrade-row"><span><strong>${product.name}</strong><small>${stock} on display · ${money(bakeryDiscount(price, 10))} after 18:00</small></span>
+      <button class="secondary" data-action="set-evening-special" data-id="${id}" aria-pressed="${special?.id === id}" ${editable ? '' : 'disabled'}>${special?.id === id ? 'Selected' : 'Feature'}</button></li>`];
+  }).join('');
+  return `<h2 id="dialog-title">Evening special</h2>
+    <p class="intro">Day ${day} · Pick one grocery before 18:00. Evening shoppers get 10% off while it’s on display. Shoppers who like that type of grocery may look for it.</p>
+    ${special ? `<p class="note"><strong>${products[special.id].name}</strong><small>${stockOnShelves(special.id)} on display</small></p>` : '<p class="note">No special selected.</p>'}
+    ${editable && special ? '<button class="secondary" data-action="clear-evening-special">Clear special</button>' : ''}
+    ${editable && rows ? `<ul class="catalog">${rows}</ul>` : ''}
+    ${editable && !rows ? '<p class="intro">Stock a shelf to choose a special.</p>' : ''}`;
+}
+
+function storeSignView() {
+  return `<h2 id="dialog-title">${state.storeName ? 'Shop name and sign' : 'Name your grocery'}</h2>
+    <form id="store-sign-form">
+      <label class="amount-field" for="store-name-field">Store name
+        <input id="store-name-field" name="name" maxlength="28" required autocomplete="off">
+      </label>
+      <fieldset class="store-sign-options"><legend>Sign style</legend>
+        ${Object.entries(storeSignStyles).map(([style, label]) => `<label>
+          <input type="radio" name="sign" value="${style}" ${style === state.storeSignStyle ? 'checked' : ''}>
+          <span class="store-sign" data-sign="${style}">${label}</span></label>`).join('')}
+      </fieldset>
+      <button class="primary" type="submit">Set shop sign</button>
+    </form>`;
+}
+
+function neighborhoodView() {
+  const groups = [['neighbors', 'Neighborhood', [['board', 'Noticeboard'], ['calendar', 'Calendar'], ['community', 'Community orders'], ['market', 'Weekend markets']]],
+    ['progress', 'Progress', [['ledger', 'Shop ledger'], ['departments', 'Department reputation'], ['specialties', 'Shop specialties'], ['scrapbook', 'Scrapbook']]]]
+    .filter(([, , links]) => links.some(([action]) => shopFeatureAvailable(action)));
+  if (!groups.length) return '<h2 id="dialog-title">Neighborhood and progress</h2>';
+  const {active, markup} = panelNavigation('neighborhood', groups, 'Neighborhood sections');
+  return `<h2 id="dialog-title">Neighborhood and progress</h2>${markup}<div id="dialog-panel">
+    ${menuGroup('', groups.find(([key]) => key === active)[2])}</div>`;
 }
 
 function gameplayView() {
@@ -3022,6 +3591,7 @@ function plannerView() {
   const event = eventFor(day);
   const weather = weatherTypes[weatherForDay(day)];
   const special = morningSpecial(day);
+  const evening = state.eveningSpecial?.day === day ? state.eveningSpecial : null;
   const weeklyEventDay = Array.from({length: 7}, (_, index) => day + index).find(value => eventFor(value));
   const itemsNeeded = forecastDemand(day).flatMap((wanted, id) => {
     const shortage = wanted - stockOnShelves(id) - state.delivery[id];
@@ -3037,7 +3607,8 @@ function plannerView() {
     <p class="note"><strong>Tomorrow · Day ${day} · ${weather.label}</strong><small>${state.quietShifts ? 'Quiet shift · ' : ''}${visitorPlan(day).length} expected shoppers</small>
     <small>${event ? event.name + ' · ' + event.note : 'Next event · Day ' + weeklyEventDay + ' · ' + eventFor(weeklyEventDay).name}</small>
     <small>Ada’s seasonal crate · ${products[seasonalProduct(day)].name}</small>
-    ${special !== null ? `<small>Morning special · ${products[special].name} · ${stockOnShelves(special)} on display</small>` : ''}</p>
+    ${special !== null ? `<small>Morning special · ${products[special].name} · ${stockOnShelves(special)} on display</small>` : ''}
+    ${evening ? `<small>Evening special · ${products[evening.id].name} after 18:00</small>` : ''}</p>
     ${shiftTakeawayView()}
     <section><h3>Upcoming pickups</h3>${pickups.length ? `<ul class="forecast-list">${pickups.map(pickup => `<li>${pickup}</li>`).join('')}</ul>` : '<p class="intro">No pickups booked for tomorrow.</p>'}
     ${followupRows()}</section>
@@ -3117,14 +3688,42 @@ function loadStallSetup(market) {
   if (market?.stage !== 'setup' || !setup) return '';
   const plan = planStallSetup(market, setup);
   const packed = stallStock(plan);
-  if (!packed.length) return '';
   for (const id of stallStock(market)) state.delivery[id]++;
   for (const id of packed) state.delivery[id]--;
   market.items = plan.items;
   market.front = plan.front;
+  market.frontSpot = setup.frontSpot ?? 1;
+  if (setup.placements) state.marketDecor[market.venue] = {...setup.placements};
   marketArrangeSlot = null;
+  stallDecorSource = null;
+  previewStallSetup = false;
   const skipped = stallStock(setup).length - packed.length;
   return `Loaded setup with ${packed.length} packed.${skipped ? ` Left ${skipped} saved ${skipped === 1 ? 'slot' : 'slots'} empty.` : ''}`;
+}
+
+function stallLayoutSnapshot(market) {
+  return {items: [...market.items], front: market.front, frontSpot: market.frontSpot ?? 1,
+    placements: {...state.marketDecor[market.venue]}};
+}
+
+function undoStallPlacement() {
+  const market = currentWeekend();
+  const previous = stallUndo.at(-1);
+  if (market?.stage !== 'setup' || !previous) return '';
+  const current = countItems(stallStock(market));
+  const desired = countItems(stallStock(previous));
+  const changes = products.map((_, id) => (current[id] ?? 0) - (desired[id] ?? 0));
+  if (changes.some((change, id) => change < 0 && availableRoomStock(id) < -change)) {
+    return 'The stockroom no longer has enough groceries to undo that placement.';
+  }
+  stallUndo.pop();
+  changes.forEach((change, id) => { state.delivery[id] += change; });
+  market.items = previous.items;
+  market.front = previous.front;
+  market.frontSpot = previous.frontSpot;
+  state.marketDecor[market.venue] = previous.placements;
+  marketArrangeSlot = stallDecorSource = null;
+  return 'Undid the last stall placement.';
 }
 
 function marketFreshness(id) {
@@ -3331,34 +3930,30 @@ function marketTalkView(market) {
   const request = market.request;
   const alternatives = stallAlternatives(market);
   return `<section class="stall-conversation" aria-label="Conversation with ${neighbors[request.shopper].name}">
-    <p class="intro">Recommend an item, share a sample, or hold it for their next visit to the shop.</p>
+    <p class="intro">Recommend an item or hold it for their next visit to the shop.</p>
     ${alternatives.length ? `<div class="actions">${alternatives.map(id => `<button class="secondary" data-action="recommend-stall" data-id="${id}">Recommend ${products[id].name} · ${money(marketShelfPrice(id))}</button>`).join('')}</div>`
       : '<p class="intro">There’s no suitable substitute on the counter.</p>'}
     <div class="actions">
-      <button class="secondary" data-action="sample-stall" ${request.sampled !== undefined || !market.items.includes(request.id) ? 'disabled' : ''}>Offer sample · uses 1</button>
       <button class="secondary" data-action="hold-stall" ${marketReadyToSell(market) ? '' : 'disabled'}>Set aside for pickup</button>
     </div></section>`;
 }
 
 function stallLayoutView(market) {
   const selected = market.items[marketArrangeSlot];
-  return `<section class="stall-layout" aria-label="Arrange stall">
-    <h3>Arrange counter</h3><p class="intro">Tap a grocery, then another slot to move or swap it.</p>
-    <div class="stall-slots">${Array.from({length: stallCapacity()}, (_, index) => {
-      const id = market.items[index];
-      const empty = !Number.isInteger(id);
-      return `<button class="secondary stall-slot" data-action="stall-slot" data-id="${index}" aria-pressed="${index === marketArrangeSlot}"
-        aria-label="Slot ${index + 1}, ${empty ? 'empty' : products[id].name}" ${empty && marketArrangeSlot === null ? 'disabled' : ''}>
-        ${empty ? '<span aria-hidden="true">–</span>' : productShape(id)}</button>`;
-    }).join('')}</div>
-    ${Number.isInteger(selected) ? `<p class="intro">Selected · ${products[selected].name}</p>` : ''}
+  return `<div class="stall-layout">
+    <p class="intro">${marketArrangeSlot === null ? 'Tap a grocery on the counter to move it, or pick an empty slot before packing.'
+      : Number.isInteger(selected) ? products[selected].name + ' selected. Tap another slot to move or swap it.'
+        : 'Slot ' + (marketArrangeSlot + 1) + ' selected. Use a Pack button below to fill it.'}</p>
     <div class="actions"><button class="secondary" data-action="feature-stall" ${Number.isInteger(selected) ? '' : 'disabled'}>
-      ${Number.isInteger(selected) && market.front === selected ? 'Clear front display' : 'Feature selected grocery'}</button></div>
-    ${Number.isInteger(market.front) ? `<p class="intro">Front display · ${products[market.front].name}</p>` : ''}
-  </section>`;
+      ${Number.isInteger(selected) && market.front === selected ? 'Clear featured item' : 'Feature selected item'}</button>
+      <button class="secondary" data-action="return-stall-slot" ${Number.isInteger(selected) ? '' : 'disabled'}>Return selected item</button></div>
+    <div class="stall-feature-controls" role="group" aria-label="Featured display position"><span>Featured display</span>
+      ${stallFeatureSpots.map(([label], index) => `<button class="secondary" data-action="stall-front-spot" data-id="${index}"
+        aria-pressed="${index === (market.frontSpot ?? 1)}">${label}</button>`).join('')}</div>
+  </div>`;
 }
 
-function stallSetupView(market, packed) {
+function stallSetupView(market) {
   const setup = state.stallSetups[market.venue];
   const savedCount = setup ? stallStock(setup).length : 0;
   const ready = setup ? stallStock(planStallSetup(market, setup)).length : 0;
@@ -3366,11 +3961,12 @@ function stallSetupView(market, packed) {
   return `<section class="stall-setup" aria-label="Saved weekend setup">
     <h3>Saved weekend setup</h3>
     ${setup ? `<p class="intro">${ready} of ${savedCount} saved groceries available${featured ? ' · Featured ' + featured : ''}.</p>
-      <p class="intro">Loading replaces the counter arrangement and leaves unavailable slots empty.</p>`
-      : '<p class="intro">Save the counter layout and featured grocery to reuse here next weekend.</p>'}
+      <p class="intro">Loading restores your saved arrangement. Unavailable groceries leave empty slots.</p>`
+      : '<p class="intro">Save groceries, decorations, and the featured display to reuse at this venue.</p>'}
     <div class="actions">
-      ${setup ? `<button class="secondary" data-action="load-stall-setup" ${ready ? '' : 'disabled'}>Load setup</button>` : ''}
-      <button class="secondary" data-action="save-stall-setup" ${packed.length ? '' : 'disabled'}>${setup ? 'Update saved setup' : 'Save current setup'}</button>
+      ${setup ? `<button class="secondary" data-action="show-stall-preview" aria-pressed="${previewStallSetup}">${previewStallSetup ? 'Close preview' : 'Preview saved setup'}</button>
+        <button class="secondary" data-action="load-stall-setup">Load setup</button>` : ''}
+      <button class="secondary" data-action="save-stall-setup">${setup ? 'Update saved setup' : 'Save current setup'}</button>
     </div></section>`;
 }
 
@@ -3421,26 +4017,57 @@ function displayPostcard(index, location) {
 function stallPhoto(market) {
   return {
     items: Array.from({length: stallCapacity()}, (_, index) => market.items[index] ?? null),
-    front: market.front, look: currentGrocerLook().key,
+    front: market.front, frontSpot: market.frontSpot ?? 1, look: currentGrocerLook().key,
     canopy: Boolean(state.stallUpgrades.canopy), flowers: Boolean(state.stallUpgrades.flowers),
     placements: {...state.marketDecor[market.venue]},
   };
 }
 
-function stallScene(venue, photo, {actors = '', decorTool = null} = {}) {
+function stallScene(venue, photo, {actors = '', editingStock = false, editingDecor = false} = {}) {
   const look = grocerLooks.find(option => option.key === photo.look) ?? grocerLooks[0];
   const frontSlot = Number.isInteger(photo.front) ? photo.items.indexOf(photo.front) : -1;
+  const slotArt = photo.items.map((id, index) => {
+    const item = products[id];
+    const artwork = item ? productShape(id) : '';
+    const featured = frontSlot === index ? ' is-featured' : '';
+    const label = 'Slot ' + (index + 1) + ', ' + (item?.name ?? 'empty') + (featured ? ', featured item' : '');
+    return editingStock ? `<button class="market-product-slot${featured}" type="button" data-action="stall-slot" data-id="${index}"
+      aria-pressed="${marketArrangeSlot === index}" aria-label="${label}" title="${label}">${artwork}
+      <span aria-hidden="true">${item ? featured ? '★' : '' : '+'}</span></button>`
+      : `<span class="market-product-slot${featured}"${item ? ' title="' + item.name + '"' : ''}>${artwork}</span>`;
+  }).join('');
   return `<div class="market-scene market-${venue.color}${photo.canopy ? ' stall-canopy' : ''}${photo.flowers ? ' stall-flowers' : ''}" style="--stall-walk-duration:${stallWalkDuration}ms">
     ${marketScenery(venue)}
     <span class="market-path"></span><span class="market-tent"></span>
     ${marketActor({name: 'You', ...look}, 'market-player', look.key)}
-    <div class="market-counter" aria-hidden="true">${photo.items.map((id, index) =>
-      `<span>${Number.isInteger(id) && index !== frontSlot ? productShape(id) : ''}</span>`).join('')}</div>
-    ${frontSlot >= 0 ? `<div class="market-front" aria-hidden="true">${productShape(photo.front)}</div>` : ''}
+    <div class="market-counter" role="group" aria-label="${editingStock ? 'Counter slots' : 'Counter display'}" style="--stall-columns:${Math.max(1, Math.ceil(photo.items.length / 2))}">
+      ${slotArt}</div>
+    ${frontSlot >= 0 ? `<div class="market-front" style="--front-x:${stallFeatureSpots[photo.frontSpot ?? 1]?.[1] ?? 50}%" title="Featured ${products[photo.front].name}" aria-hidden="true">${productShape(photo.front)}</div>` : ''}
     ${actors}
-    ${decorationScene(stallDecor, photo.placements, decorTool, 'stall-decor-place')}</div>`;
+    ${editingDecor ? stallDecorationSlots(photo.placements) : decorationScene(stallDecor, photo.placements, null, 'stall-decor-place')}</div>`;
 }
 
+function stallDecorationSlots(placements) {
+  return stallDecor.spots.map(([name, x, y], index) => {
+    const kind = placements[index];
+    const label = name + (kind ? ', ' + decorNames[kind] : ', empty');
+    return `<button type="button" class="scene-decoration stall-decor-spot${kind ? ' occupied' : ''}" style="--decor-x:${x}%;--decor-y:${y}%"
+      data-action="stall-decor-place" data-id="${index}" aria-label="${label}" aria-pressed="${stallDecorSource === index}" title="${label}"
+      ${!kind && stallDecorSource === null && !stallDecorTool ? 'disabled' : ''}>${kind ? decorationMark(kind) : '+'}</button>`;
+  }).join('');
+}
+
+function stallDecorationPanel() {
+  return `<div class="stall-layout">
+    <p class="intro">${stallDecorTool ? 'Choose a spot for the ' + decorNames[stallDecorTool] + '.'
+      : stallDecorSource !== null ? 'Tap a destination to move or swap the selected decoration.'
+        : 'Pick a decoration below to place it, or tap an existing decoration to move it.'}</p>
+    <div class="actions">
+      <button class="secondary" data-action="stall-decor-move" aria-pressed="${!stallDecorTool}">Move existing</button>
+      <button class="secondary" data-action="remove-stall-decor" ${stallDecorSource === null ? 'disabled' : ''}>Remove selected</button>
+    </div>${decorationPalette(stallDecor, stallDecorTool, 'stall-decor-tool')}
+  </div>`;
+}
 function marketActivityView(market) {
   const activity = weekendVenues[market.venue].activity;
   const track = market.activity;
@@ -3509,57 +4136,98 @@ function marketView() {
   const feedback = marketFeedback ? `<p class="catalog-message" role="status">${escapeText(marketFeedback)}</p>` : '';
   const holds = state.stallHolds.length ? `<p class="note"><strong>Reserved for shop pickup</strong><small>${state.stallHolds.map(hold =>
     neighbors[hold.shopper].name + ' · ' + products[hold.id].name + ' · Day ' + hold.day).join(' / ')}</small></p>` : '';
-  if (!market) return heading + `<p class="intro">Choose one venue after closing on Day 6 or 7 of each week. Each venue draws shoppers with different interests.</p>${feedback}
-    <ul class="catalog">${weekendVenues.map((place, index) => {
+  if (!market) {
+    const {active, markup} = panelNavigation('market-venues', [['venues', 'Venues'], ['gear', 'Stall upgrades']], 'Market sections');
+    const venues = `<p class="intro">Choose one venue after closing on Day 6 or 7 of each week.</p>
+      <ul class="catalog">${weekendVenues.map((place, index) => {
       const unlocked = venueUnlocked(index);
       return `<li class="catalog-row venue-row">
         <span class="venue-swatch venue-${place.color}" aria-hidden="true"></span>
         <span><strong>${place.name}</strong><small>${place.categories.join(' · ')} · ${place.visitors} shoppers${!unlocked && place.fee ? ' · ' + money(place.fee) + ' entry' : ''}</small>${venueUnlockProgress(index)}</span>
         <button class="secondary" data-action="join-market" data-id="${index}" ${unlocked && canJoinWeekend() && state.wallet >= place.fee ? '' : 'disabled'}>${unlocked ? place.fee ? 'Join · ' + money(place.fee) : 'Join free' : 'Locked'}</button></li>`;
     }).join('')}</ul>
-    <p class="intro">Stay for all visitors and make at least one sale to complete a weekend and earn that venue’s postcard.</p>
-    ${holds}<h3>Stall upgrades</h3><ul class="catalog">${gear}</ul>`;
+      <p class="intro">Stay for all visitors and make at least one sale to earn that venue’s postcard.</p>${holds}`;
+    return heading + markup + feedback + `<div id="dialog-panel">${active === 'gear' ? `<ul class="catalog">${gear}</ul>` : venues}</div>`;
+  }
+  if (market.stage === 'setup') return heading + marketSetupView(venue, market, feedback, gear);
   const request = market.request;
   const waiting = request && marketArrival === request;
   const walking = request && marketWalking === request;
   const remark = waiting ? marketRemark(market) : '';
   const customer = request && neighbors[request.shopper];
   const bundle = waiting ? stallContestBundle(market) : null;
-  const packed = stallStock(market);
-  const decorTool = market.stage === 'setup' ? stallDecorTool : null;
   const actors = (marketDeparture ? marketActor(neighbors[marketDeparture.shopper], 'market-leaving') : '') +
     (waiting || walking ? marketActor(customer, 'market-guest' + (walking ? ' market-entering' : ''), '', remark) : '');
-  const scene = stallScene(venue, stallPhoto(market), {actors, decorTool});
-  const decorator = market.stage === 'setup' ? `<button class="secondary" data-action="stall-decorate" aria-expanded="${Boolean(decorTool)}">${decorTool ? 'Done decorating' : 'Decorate stall'}</button>
-    ${decorTool ? `<p class="intro">Choose a decoration and tap a spot on the stall. Your layout is saved for this venue.</p>
-      ${decorationPalette(stallDecor, decorTool, 'stall-decor-tool')}` : ''}` : '';
-  const stock = market.stage === 'setup' ? products.flatMap((product, id) => availableRoomStock(id) > 0 || market.items.includes(id)
-    ? [`<li class="catalog-row"><span class="catalog-icon" aria-hidden="true">${productShape(id)}</span><span><strong>${product.name}</strong>
-      <small>${packed.filter(item => item === id).length} packed · ${availableRoomStock(id)} in stockroom${venue.categories.includes(categoryFor(id)) ? ' · Venue favorite' : ''}</small></span>
-      <div class="fixture-actions"><button class="secondary" data-action="pack-stall" data-id="${id}" aria-label="Pack ${product.name}" ${packed.length >= stallCapacity() || availableRoomStock(id) <= 0 ? 'disabled' : ''}>+</button>
-      <button class="secondary" data-action="unpack-stall" data-id="${id}" aria-label="Unpack ${product.name}" ${market.items.includes(id) ? '' : 'disabled'}>−</button></div></li>`] : []).join('') : '';
-  const status = market.stage === 'setup' ? `<p class="intro">Stockroom → stall · ${packed.length}/${stallCapacity()} packed</p>
-      <button class="primary" data-action="open-stall" ${packed.length ? '' : 'disabled'}>Open stall</button>
-      <button class="secondary" data-action="close-stall">Pack up for the week</button>
-      <p class="intro">Take care of at least one shopper to trade with ${venue.vendor} at pack-up.</p>
-      ${stallSetupView(market, packed)}
-      ${stallLayoutView(market)}
-      <ul class="catalog">${stock}</ul><h3>Stall upgrades</h3><ul class="catalog">${gear}</ul>`
-    : market.stage === 'open' ? `<p class="intro">Visitor ${market.visited + 1} of ${marketVisitorCount(market)} · Sales ${money(market.revenue)}</p>
+  const memory = market.stage === 'done' && state.scrapbook.find(entry => entry.kind === 'market' && entry.day === market.closedDay && entry.venue === market.venue);
+  const scene = stallScene(venue, memory?.photo ?? stallPhoto(market), {actors});
+  const status = market.stage === 'open' ? `<p class="intro">Visitor ${market.visited + 1} of ${marketVisitorCount(market)} · Sales ${money(market.revenue)}</p>
       ${waiting ? `<p class="note"><strong>${customer.name} · ${personalityFor(request.shopper).name}</strong><small>Looking for ${products[request.id].name}${request.dayOld ? ' (day-old)' : ''} · ${money(request.price)}${market.items.includes(request.id) ? marketReadyToSell(market) ? '' : ' · Above budget for this item' : ' · Out of stock'}${request.noticedDisplay ? ' · Spotted the front display' : ''}</small></p>
       ${marketTalkOpen ? marketTalkView(market) : ''}
       <div class="actions"><button class="primary" data-action="sell-stall" ${marketReadyToSell(market) ? '' : 'disabled'}>Sell item</button>
         ${bundle ? `<button class="secondary" data-action="sell-stall-bundle">Sell ${escapeText(bundle.name)} · ${money(bundle.price)}</button>` : ''}
+        <button class="secondary" data-action="sample-stall" ${request.sampled !== undefined || !market.items.includes(request.id) ? 'disabled' : ''}
+          title="Use one item to give this shopper a taste. They may mention it on a later visit.">Offer sample · uses 1</button>
         <button class="secondary" data-action="pass-stall">Let shopper pass</button></div>` : `<p class="intro">${walking ? 'A shopper is walking up to your stall.' : 'Waiting for the next shopper.'}</p>`}
       <div class="actions"><button class="secondary" data-action="close-stall">Pack up for the week</button></div>`
       : `<p class="note"><strong>${market.completed === false ? 'Stall packed up' : 'Market complete'} · ${market.sold} sales</strong><small>Sales ${money(market.revenue)} · Entry fee ${money(venue.fee)} · Profit ${money(market.revenue - market.cost - venue.fee)}. Leftover stock is back in the stockroom.</small></p>
         ${market.completed ? '<p class="intro">This venue’s postcard is in your scrapbook.</p>' : ''}
         <button class="secondary" data-action="scrapbook">Shop scrapbook</button>
-        ${vendorTradesView(venue, market)}
-        <h3>Stall upgrades</h3><ul class="catalog">${gear}</ul>`;
+        ${vendorTradesView(venue, market)}`;
   const next = market.venue + 1;
   const unlock = venueUnlockProgress(next);
-  return heading + `<h3>${venue.name}</h3>${scene}${feedback}${decorator}${marketActivityView(market)}${status}${holds}${unlock ? `<p class="note"><strong>${weekendVenues[next].name}</strong>${unlock}</p>` : ''}`;
+  const camera = market.stage === 'done' ? '' : '<div class="actions"><button class="secondary" data-action="open-photo">Photo mode</button></div>';
+  return heading + `<h3>${venue.name}</h3>${scene}${camera}${feedback}${status}
+    <details class="market-extra"><summary>Activity${market.stage === 'done' ? ' and upgrades' : ''}</summary>${marketActivityView(market)}
+      ${market.stage === 'done' ? `<h3>Stall upgrades</h3><ul class="catalog">${gear}</ul>` : ''}</details>
+    ${holds}${unlock ? `<p class="note"><strong>${weekendVenues[next].name}</strong>${unlock}</p>` : ''}`;
+}
+
+function marketSetupView(venue, market, feedback, gear) {
+  const packed = stallStock(market);
+  const {active, markup} = panelNavigation('market-setup', [['stock', 'Stock'], ['decor', 'Decorations'], ['presets', 'Saved setups'], ['extras', 'Activity & upgrades']], 'Stall setup sections');
+  const saved = active === 'presets' && previewStallSetup ? state.stallSetups[market.venue] : null;
+  const photo = stallPhoto(market);
+  const plan = saved ? planStallSetup(market, saved) : null;
+  if (plan) {
+    Object.assign(photo, plan, {items: Array.from({length: stallCapacity()}, (_, slot) => plan.items[slot] ?? null),
+      frontSpot: saved.frontSpot ?? 1, placements: saved.placements ?? photo.placements});
+  }
+  const scene = stallScene(venue, photo, {editingStock: active === 'stock', editingDecor: active === 'decor'});
+  const missing = saved ? saved.items.flatMap((item, slot) => Number.isInteger(item) && plan.items[slot] == null
+    ? ['Slot ' + (slot + 1) + ' · ' + products[item].name] : []) : [];
+  const panes = {
+    stock: () => stallLayoutView(market) + stallStockList(venue, packed),
+    decor: stallDecorationPanel,
+    presets: () => stallSetupView(market),
+    extras: () => marketActivityView(market) + `<h3>Stall upgrades</h3><ul class="catalog">${gear}</ul>
+      <details class="market-extra"><summary>Pack up before opening</summary><p class="intro">Return the packed groceries to the stockroom and end this weekend’s visit.</p>
+      <button class="secondary" data-action="close-stall">End weekend visit</button></details>`,
+  };
+  return `<div class="market-setup-bar"><div><h3>${venue.name}</h3><p class="intro">${packed.length}/${stallCapacity()} groceries packed</p></div>
+      <div class="actions"><button class="secondary" data-action="undo-stall" ${stallUndo.length ? '' : 'disabled'}>Undo</button>
+      <button class="secondary" data-action="open-photo">Photo mode</button>
+      <button class="primary" data-action="open-stall" ${packed.length ? '' : 'disabled'}>Open stall</button></div></div>
+    ${markup}<div id="dialog-panel">${plan ? '<p class="note"><strong>Saved setup preview</strong><small>The stockroom is unchanged until you load.</small></p>' : ''}
+    ${scene}${missing.length ? `<p class="intro"><strong>Slots that will stay empty</strong> · ${missing.join(' / ')}</p>` : ''}
+    ${feedback}${panes[active]()}</div>`;
+}
+
+function stallStockList(venue, packed) {
+  const options = products.flatMap((product, id) => {
+    const room = availableRoomStock(id);
+    const count = packed.filter(item => item === id).length;
+    if (!room && !count) return [];
+    const favorite = venue.categories.includes(categoryFor(id));
+    return [{favorite, markup: `<li class="catalog-row stall-stock-row">
+      <span class="catalog-icon" aria-hidden="true">${productShape(id)}</span><span><strong>${product.name}</strong>
+      <small>${count} packed · ${room} in stockroom${favorite ? ' · Venue favorite' : ''}</small></span>
+      <div class="fixture-actions"><button class="secondary" data-action="pack-stall" data-id="${id}" aria-label="Pack ${product.name}"
+        ${packed.length >= stallCapacity() || room <= 0 ? 'disabled' : ''}>Pack</button>
+      <button class="secondary" data-action="unpack-stall" data-id="${id}" aria-label="Return one ${product.name}" title="Return one to stockroom"
+        ${count ? '' : 'disabled'}>−</button></div></li>`}];
+  }).sort((a, b) => Number(b.favorite) - Number(a.favorite));
+  return `<h3>Stockroom</h3>${options.length ? `<ul class="catalog stall-stock-list">${options.map(entry => entry.markup).join('')}</ul>`
+    : '<p class="intro">Order groceries from Suppliers to stock your stall.</p>'}`;
 }
 
 function calendarView() {
@@ -3571,15 +4239,33 @@ function calendarView() {
     return `<li class="${event ? 'calendar-event' : ''}"><strong>Day ${day}${day === state.day ? ' · Today' : ''}</strong>
       <span>${event ? `<strong>${event.name}</strong><small>${event.note} Look for demand for ${event.items.map(id => products[id].name).join(', ')}.</small>` : 'Regular shift'}</span></li>`;
   }).join('');
-  const quest = weeklyQuestFor(state.day);
-  const progress = state.weeklyQuest?.week === gameWeek(state.day) ? state.weeklyQuest : null;
   return `<h2 id="dialog-title">Neighborhood calendar</h2>
     ${today ? eventPicture(today) + `<p class="intro"><strong>${today.name} · Day ${state.day}</strong> ${today.note}</p>` : ''}
     <ol class="market-calendar">${rows}</ol>
-    <h3>Weekly side quest</h3><p class="note"><strong>${quest.name}</strong><small>
-    ${quest.description} by the end of Day ${(gameWeek(state.day) + 1) * 7} · Reward ${money(quest.reward)}
-    ${progress ? ' · ' + (progress.paid ? 'Completed and paid' : progress.count + '/' + quest.goal) : ''}</small></p>
-    ${!progress && !(state.phase === 'close' && state.day % 7 === 0) ? '<button class="primary" data-action="accept-weekly">Accept quest</button>' : ''}`;
+    <button class="secondary" data-action="quests">Weekly quests</button>`;
+}
+
+function questsView() {
+  const quest = weeklyQuestFor(state.day);
+  const progress = currentQuestProgress();
+  const history = [...state.questHistory].reverse().map(entry => {
+    const past = weeklyQuests[entry.week % weeklyQuests.length];
+    return `<li class="note"><strong>${past.name}</strong>
+      <small>Week ${entry.week + 1} · ${entry.paid ? 'Completed · ' + money(past.reward) + ' earned' : 'Ended · ' + entry.count + '/' + past.goal}</small></li>`;
+  }).join('');
+  const {active, markup} = panelNavigation('quests', [['week', 'This week'], ['history', 'History']], 'Quest sections');
+  const head = `<h2 id="dialog-title">Weekly quests</h2>${markup}`;
+  if (active === 'history') return head + `<div id="dialog-panel">${history ? `<ul class="catalog quest-history">${history}</ul>`
+    : '<p class="intro">Accepted quests appear here after the week ends.</p>'}</div>`;
+  return head + `<div id="dialog-panel">
+    ${weeklyQuestsUnlocked() || progress ? `<p class="note"><strong>${quest.name}</strong><small>
+      ${quest.description} by the end of Day ${(gameWeek(state.day) + 1) * 7} · Reward ${money(quest.reward)}
+      ${progress ? ' · ' + (progress.paid ? 'Completed and paid' : progress.count + '/' + quest.goal) : ''}</small></p>
+      ${progress ? `<progress class="quest-progress" aria-label="Weekly quest progress" max="${quest.goal}" value="${progress.count}"></progress>`
+        : state.phase === 'close' && state.day % 7 === 0 ? '<p class="intro">A new quest arrives tomorrow.</p>'
+        : '<button class="primary" data-action="accept-weekly">Accept quest</button>'}`
+      : '<p class="note">Your first quest unlocks on Day 6.</p>'}
+    </div>`;
 }
 
 function eventMemory(shift, featured = null) {
@@ -3587,6 +4273,94 @@ function eventMemory(shift, featured = null) {
     kind: 'event', day: shift.day, visitors: shift.visitors,
     buyers: shift.visitors - shift.walkouts, revenue: shift.revenue, featured,
   };
+}
+
+function recordWeeklyPostcard(shift) {
+  if (shift.day % 7 !== 0 || state.scrapbook.some(memory => memory.kind === 'week' && memory.day === shift.day)) return;
+  const shifts = state.shiftJournal.filter(entry => gameWeek(entry.day) === gameWeek(shift.day));
+  const totals = products.map(() => 0);
+  for (const entry of shifts) {
+    for (const [id, units] of (entry.unitsSold ?? []).entries()) totals[id] += units;
+  }
+  const units = Math.max(...totals);
+  const memorable = shifts.findLast(entry => entry.storyVisitor != null)?.storyVisitor ??
+    state.recentShopperRemarks.find(remark => gameWeek(remark.day) === gameWeek(shift.day))?.index ??
+    shifts.findLast(entry => entry.lastBuyer != null)?.lastBuyer ?? null;
+  const highlight = shifts.findLast(entry => entry.community === 'fulfilled') ??
+    shifts.findLast(entry => entry.event && entry.revenue > 0) ??
+    shifts.reduce((best, entry) => entry.revenue > best.revenue ? entry : best, shifts[0]);
+  state.scrapbook.push({kind: 'week', day: shift.day, seller: units ? {id: totals.indexOf(units), units} : null,
+    visitor: memorable, highlightDay: highlight.day, highlightRevenue: highlight.revenue,
+    highlightKind: highlight.community === 'fulfilled' ? 'community' : highlight.event && highlight.revenue > 0 ? 'event' : 'sales'});
+}
+
+function weeklyPostcard(memory) {
+  const week = gameWeek(memory.day) + 1;
+  const seller = memory.seller && products[memory.seller.id];
+  const visitor = neighbors[memory.visitor];
+  const profile = visitor && regularProfiles[visitor.name];
+  const highlight = memory.highlightKind === 'community' ? 'Filled a community order'
+    : memory.highlightKind === 'event' ? eventFor(memory.highlightDay)?.name : 'Best sales day';
+  return `<li><figure class="scrapbook-page weekly-postcard">
+    <div class="weekly-postcard-art" aria-hidden="true">${seller ? `<span class="catalog-icon">${productShape(memory.seller.id)}</span>` : ''}
+      ${profile ? portraitView(profile) : ''}</div>
+    <figcaption><small>Days ${memory.day - 6}–${memory.day}</small><h3>Week ${week} postcard</h3>
+      ${seller ? `<p><strong>Best seller</strong> · ${seller.name} × ${memory.seller.units}</p>` : ''}
+      ${visitor ? `<p><strong>Memorable visitor</strong> · ${visitor.name}</p>` : ''}
+      <p><strong>Highlight</strong> · ${highlight || 'Market day'} on Day ${memory.highlightDay}${memory.highlightKind === 'sales' ? ' · ' + money(memory.highlightRevenue) : ''}</p>
+    </figcaption></figure></li>`;
+}
+
+function photoFrame(memory) {
+  const scene = memory.source === 'market' ? stallScene(weekendVenues[memory.venue], memory.scene)
+    : storefrontScene(memory.scene, null, true);
+  return `<div class="shop-photo-frame" data-frame="${memory.frame}" data-weather="${memory.weather}">
+    <div class="shop-photo-scene">${scene}</div></div>`;
+}
+
+function photoCaption(memory) {
+  return 'Day ' + memory.day + (memory.time ? ' · ' + memory.time : '') + ' · ' + weatherTypes[memory.weather].label;
+}
+
+function photoTitle(memory) {
+  return memory.source === 'market' ? weekendVenues[memory.venue].name : memory.scene.name;
+}
+
+function photoView() {
+  if (!photoDraft) return '<h2 id="dialog-title">Photo mode</h2>';
+  const {memory} = photoDraft;
+  const saved = photoAlreadySaved(memory);
+  return `<h2 id="dialog-title">Photo mode</h2>
+    <p class="intro">${escapeText(photoTitle(memory))} · ${photoCaption(memory)}</p>
+    ${photoFrame(memory)}
+    <div class="actions" role="group" aria-label="Framing">
+      <button class="secondary" data-action="photo-wide" aria-pressed="${memory.frame === 'wide'}">Wide view</button>
+      <button class="secondary" data-action="photo-close" aria-pressed="${memory.frame === 'close'}">Close-up</button>
+    </div>
+    <div class="actions">
+      <button class="primary" data-action="photo-save" ${saved ? 'disabled' : ''}>${saved ? 'Saved to scrapbook' : 'Save to scrapbook'}</button>
+      <button class="secondary" data-action="${memory.source}">Back to ${memory.source === 'market' ? 'stall' : 'storefront'}</button>
+      <button class="secondary" data-action="scrapbook">Open scrapbook</button>
+    </div>`;
+}
+
+function photoAlreadySaved(memory) {
+  const snapshot = JSON.stringify(memory);
+  return state.scrapbook.some(entry => entry.kind === 'photo' && JSON.stringify(entry) === snapshot);
+}
+
+function startPhoto(trigger) {
+  const source = dialogView;
+  const weather = weatherForDay(state.day);
+  const base = {kind: 'photo', day: state.day, source, weather, frame: 'wide'};
+  if (source === 'storefront') {
+    photoDraft = {memory: {...base, time: shopTime(), scene: storefrontSnapshot()}};
+  } else if (source === 'market') {
+    const market = currentWeekend();
+    if (!market || market.stage === 'done') return;
+    photoDraft = {memory: {...base, venue: market.venue, scene: stallPhoto(market)}};
+  } else return;
+  showView('photo', trigger);
 }
 
 function postcardCollectionView() {
@@ -3605,12 +4379,20 @@ function postcardCollectionView() {
 }
 
 function scrapbookView() {
-  const heading = '<h2 id="dialog-title">Shop scrapbook</h2>' + postcardCollectionView();
-  if (!state.scrapbook.length) return heading +
-    '<p class="intro">Finish a neighborhood event shift or open and pack up a weekend stall to collect your first page.</p>' +
-    '<div class="actions"><button class="secondary" data-action="calendar">Neighborhood calendar</button><button class="secondary" data-action="market">Weekend markets</button></div>';
+  const {active, markup} = panelNavigation('scrapbook', [['memories', 'Memories'], ['photos', 'Photos'], ['venues', 'Venue postcards']], 'Scrapbook sections');
+  const heading = '<h2 id="dialog-title">Shop scrapbook</h2>' + markup;
+  if (active === 'venues') return heading + `<div id="dialog-panel">${postcardCollectionView()}
+    <button class="secondary" data-action="market">Weekend markets</button></div>`;
+  const photos = active === 'photos';
+  const gallery = state.scrapbook.filter(memory => (memory.kind === 'photo') === photos);
+  const message = photos ? 'Open Photo mode at the storefront or a weekend stall to take a picture.'
+    : 'Weekly postcards arrive at the end of each week. Event and market memories also appear here.';
 
-  const memories = state.scrapbook.slice().reverse().map(memory => {
+  const memories = gallery.reverse().map(memory => {
+    if (memory.kind === 'week') return weeklyPostcard(memory);
+    if (memory.kind === 'photo') return `<li><figure class="scrapbook-page">
+      ${photoFrame(memory)}<figcaption><small>${photoCaption(memory)}</small>
+      <h3>${escapeText(photoTitle(memory))}</h3></figcaption></figure></li>`;
     const venue = weekendVenues[memory.venue];
     const event = memory.kind === 'event' ? eventFor(memory.day) : null;
     const title = event ? event.name : venue.name;
@@ -3629,7 +4411,8 @@ function scrapbookView() {
         ${trade ? `<p>Vendor trade · ${tradeSummary(trade)}</p>` : ''}
       </figcaption></figure></li>`;
   }).join('');
-  return heading + `<ul class="scrapbook-pages">${memories}</ul>`;
+  return heading + `<div id="dialog-panel">${photos ? '<div class="actions"><button class="secondary" data-action="storefront">Visit storefront</button><button class="secondary" data-action="market">Weekend markets</button></div>' : ''}
+    ${memories ? `<ul class="scrapbook-pages">${memories}</ul>` : `<p class="intro">${message}</p>`}</div>`;
 }
 
 function escapeText(value) {
@@ -3879,7 +4662,7 @@ function forecastDemand(day, visitors = visitorPlan(day)) {
   const wanted = products.map(() => 0);
   const special = morningSpecial(day);
   for (const [position, shopper] of visitors.entries()) {
-    const items = new Set([...wishList(shopper, day), ...pickupItems(day, shopper)]);
+    const items = new Set([...shopWishes(shopper, day, position, visitors.length), ...pickupItems(day, shopper)]);
     if (special !== null && position < 3 && (neighbors[shopper].interests.includes('Bakery') || personalityFor(shopper).seasonal)) {
       items.add(special);
     }
@@ -3892,7 +4675,9 @@ function outstandingDemand() {
   const wanted = products.map(() => 0);
   for (const [position, shopper] of state.visitors.entries()) {
     if (position < state.served) continue;
-    const items = state.orders[shopper] ?? new Set([...wishList(shopper), ...pickupItems(state.day, shopper)]);
+    const items = state.orders[shopper] ?? new Set([
+      ...shopWishes(shopper, state.day, position, state.visitors.length), ...pickupItems(state.day, shopper),
+    ]);
     for (const item of items) {
       if (!state.picked[position].includes(item)) wanted[item]++;
     }
@@ -3907,11 +4692,12 @@ function restockPlan() {
     if (!productAvailable(id)) return [];
     const displayed = stockOnShelves(id);
     const room = availableRoomStock(id);
-    const onTheWay = state.delivery[id] - room;
-    const need = Math.max(0, wanted[id] - displayed - onTheWay);
+    const basket = availableBasketStock(id);
+    const onTheWay = state.delivery[id] - room + state.stockJobs.filter(job => job.fromBasket && job.product === id).length;
+    const need = Math.max(0, wanted[id] - displayed - onTheWay - basket);
     if (!need) return [];
     const move = Math.min(need, room);
-    return [{ id, product, expected: wanted[id], displayed, room, onTheWay, move, order: need - move }];
+    return [{ id, product, expected: wanted[id], displayed, room, basket, onTheWay, move, order: need - move }];
   });
 }
 
@@ -3924,6 +4710,36 @@ function restockDestination(id) {
     return score(b, bIndex) - score(a, aIndex) || a.spot - b.spot;
   });
   return options[0]?.[0];
+}
+
+function draftRestockBasket() {
+  if (state.phase === 'open') return '';
+  const lines = supplierCartLines();
+  let added = 0;
+  let remaining = 0;
+  for (const {id, order} of restockPlan()) {
+    if (!order) continue;
+    const offers = state.supplierAccess.flatMap(supplier => {
+      const quote = supplierCartQuote(supplier, id);
+      return quote?.available ? [{supplier, quote, line: lines.find(entry => entry.supplier === supplier && entry.id === id)}] : [];
+    }).sort((a, b) => a.quote.price / a.quote.pack - b.quote.price / b.quote.pack);
+    let need = order - offers.reduce((units, {quote, line}) =>
+      units + Math.min(quote.available, line?.quantity ?? 0) * quote.pack, 0);
+    for (const {supplier, quote, line} of offers) {
+      if (need <= 0) break;
+      const quantity = Math.min(Math.ceil(need / quote.pack), quote.available - (line?.quantity ?? 0));
+      if (quantity <= 0) continue;
+      if (line) line.quantity += quantity;
+      else lines.push({supplier, id, quantity});
+      added += quantity * quote.pack;
+      need -= quantity * quote.pack;
+    }
+    remaining += Math.max(0, need);
+  }
+  state.supplierCart = lines.map(({supplier, id, quantity}) => ({supplier, id, quantity}));
+  const summary = added ? 'Added ' + added + (added === 1 ? ' grocery' : ' groceries') + ' to your draft.'
+    : 'No groceries were added.';
+  return summary + (remaining ? ' ' + remaining + ' forecasted ' + (remaining === 1 ? 'unit is' : 'units are') + ' unavailable.' : '');
 }
 
 function stockroomFillPlan() {
@@ -3969,7 +4785,7 @@ function stockroomFillView() {
 function restockView() {
   const today = state.phase !== 'close';
   const seasonalOffer = seasonalCrateOffer();
-  const rows = restockPlan().map(({id, product, expected, displayed, room, onTheWay, move, order}) => {
+  const rows = restockPlan().map(({id, product, expected, displayed, room, basket, onTheWay, move, order}) => {
     const quote = order ? supplierOptions(id)[0] : null;
     const seasonal = seasonalOffer?.id === id && seasonalOffer.crates > 0;
     const orderHint = order ? 'Order ' + order + (quote ? ' from ' + suppliers[quote.index].name + ' at ' + money(quote.cost) + ' each'
@@ -3977,7 +4793,7 @@ function restockView() {
     const suggestions = [move ? 'Move ' + move + ' from stockroom' : '', orderHint].filter(Boolean).join(' · ');
     return `<li class="catalog-row restock-row">
       <span class="catalog-icon" aria-hidden="true">${productShape(id)}</span>
-      <span><strong>${product.name}</strong><small>${expected} expected · ${displayed} displayed · ${room} in stockroom${onTheWay ? ' · ' + onTheWay + ' on the way' : ''}</small>
+      <span><strong>${product.name}</strong><small>${expected} expected · ${displayed} displayed · ${room} in stockroom${basket ? ' · ' + basket + ' in your basket' : ''}${onTheWay ? ' · ' + onTheWay + ' on the way' : ''}</small>
         <small>${suggestions}</small></span>
       <div class="restock-actions">
         ${move ? `<button class="secondary" data-action="restock-place" data-id="${id}" ${restockDestination(id) === undefined ? 'disabled' : ''}>${state.phase === 'open' ? 'Carry one' : 'Stock one'}</button>` : ''}
@@ -3985,7 +4801,9 @@ function restockView() {
       </div></li>`;
   }).join('');
   return `<h2 id="dialog-title">Restock list</h2>
-    <p class="intro">${today ? 'Today’s' : 'Tomorrow’s'} wish lists compared with your displays and stockroom. Order buttons use today’s supplier prices.</p>
+    <p class="intro">Plan refills using ${today ? 'today’s' : 'tomorrow’s'} demand. Move stock you already have and order individual shortages at today’s prices.</p>
+    <div class="actions"><button class="secondary" data-action="farmer">Browse supplier catalogs</button>
+      ${state.phase === 'open' ? '' : '<button class="primary" data-action="draft-restock">Draft supplier basket</button>'}</div>
     ${state.phase === 'prep' && !state.unpacked ? '<button class="secondary" data-action="unpack">Unpack stockroom</button>' : ''}
     ${shopMessage ? `<p class="note">${shopMessage}</p>` : ''}
     ${stockroomFillView()}
@@ -3993,24 +4811,22 @@ function restockView() {
 }
 
 function stockroomView() {
-  if (roomProduct !== null) {
-    const fixtures = state.fixtures.map((fixture, index) => {
-      if (fixture.spot === null || !canDisplay(fixture.kind, roomProduct)) return '';
-      return `<li class="catalog-row upgrade-row"><span><strong>${fixtureName(index)}</strong><small>Aisle ${fixtureSection(index) + 1} · ${fixture.items.length} / ${capacityFor(fixture.kind)} displayed</small></span>
-        <button class="secondary" data-action="deliver" data-id="${index}" ${canQueueStock(index, roomProduct) ? '' : 'disabled'}>Carry here</button></li>`;
-    }).join('');
-    return `<h2 id="dialog-title">Carry ${products[roomProduct].name.toLowerCase()}</h2><p class="intro">Choose a destination.</p>
-      <ul class="catalog">${fixtures}</ul><button class="secondary" data-action="room-back">Back to stockroom</button>`;
-  }
+  const live = state.phase === 'open';
+  const packed = countItems(state.playerStock);
   const items = products.map((product, id) => {
+    if (!catalogAvailable(id)) return '';
     const count = availableRoomStock(id);
-    if (!count) return '';
-    const canCarry = state.fixtures.some((_, index) => canQueueStock(index, id));
+    if (!count && !packed[id]) return '';
     return `<li class="catalog-row"><span class="catalog-icon" aria-hidden="true">${productShape(id)}</span>
-      <span><strong>${product.name}</strong><small>${count} available</small></span>
-      <button class="secondary" data-action="room-product" data-id="${id}" ${canCarry ? '' : 'disabled'}>Select</button></li>`;
+      <span><strong>${product.name}</strong><small>${count} available${packed[id] ? ' · ' + packed[id] + ' in your basket' : ''}</small></span>
+      ${live ? `<div class="fixture-actions">
+        <button class="secondary" data-action="basket-take" data-id="${id}" aria-label="Take one ${product.name}" ${count > 0 && state.playerStock.length < playerBasketCapacity && productAvailable(id) ? '' : 'disabled'}>Take</button>
+        ${packed[id] ? `<button class="secondary" data-action="basket-return" data-id="${id}" aria-label="Return one ${product.name}" ${availableBasketStock(id) > 0 ? '' : 'disabled'}>Return</button>` : ''}
+      </div>` : ''}</li>`;
   }).join('');
-  return `<h2 id="dialog-title">Stockroom</h2><p class="intro">${state.phase === 'open' ? 'Select an item to carry to the shop floor.' : 'Stock carried over to the next shift.'}</p>
+  return `<h2 id="dialog-title">Stockroom</h2>
+    ${live ? `<p class="note"><strong>Stock basket · ${state.playerStock.length}/${playerBasketCapacity}</strong><small>Pack groceries, return to the floor, then tap a highlighted shelf to stock it.</small></p>
+      <form method="dialog"><button class="primary">Back to shop floor</button></form>` : '<p class="intro">Stock carried over to the next shift.</p>'}
     ${state.stockJobs.length ? `<p class="note">${state.stockJobs.length} restock trips queued or underway.</p>` : ''}
     ${items ? `<ul class="catalog">${items}</ul>` : '<p class="intro">The stockroom is empty.</p>'}`;
 }
@@ -4159,6 +4975,9 @@ function checkoutView() {
     ? `<div class="customer-message regular-profile">${portraitView(profile)}<div><strong>${profile.role}</strong>${greeting}</div></div>`
     : `<p class="customer-message intro">${neighbor.greeting}</p>`;
   return `<h2 id="dialog-title">${neighbor.name} at the till</h2><p class="intro">Customer ${state.served + 1} of ${lineup().length} · ${personalityFor(neighbor.index).name}</p>
+    ${state.guidedStart && !state.guideHidden && state.day === 1 && state.served === 0 ? `<p class="tutorial-checkout">${allBagged
+      ? 'Finish by entering the total for card or choosing the correct change for cash.' : allScanned
+        ? 'Bag sturdy groceries first and delicate groceries last.' : 'Tap the item on the scanner belt or slide it over the scanner.'}</p>` : ''}
     ${introduction}
     ${remark ? `<p class="note">“${remark}”</p>` : ''}
     ${story ? `<p class="note"><strong>${story.title}</strong><small>“${story.text}”</small></p>` : ''}
@@ -4223,10 +5042,15 @@ function basketTotal(neighbor) {
   return neighbor.basket.reduce((sum, id) => sum + salePrice(neighbor, id), 0);
 }
 
+function eveningPrice(index, id) {
+  const offer = state.eveningPrices[index];
+  return offer?.id === id ? offer.price : retailPrice(id);
+}
+
 function salePrice(neighbor, id) {
   return state.bundleOrders[neighbor.index]?.prices[id] ?? Math.min(
     state.bakeryPromos[neighbor.index]?.prices[id] ?? retailPrice(id),
-    state.dayOldOrders[neighbor.index]?.prices[id] ?? retailPrice(id));
+    state.dayOldOrders[neighbor.index]?.prices[id] ?? retailPrice(id), eveningPrice(neighbor.index, id));
 }
 
 function orderedDayOld(index, id) {
@@ -4247,6 +5071,8 @@ function receiptPreview(neighbor, items) {
     <summary>Receipt preview <strong>${money(total)}</strong></summary>
     ${bundle ? `<p class="intro">${escapeText(bundle.name)} · ${money(bundle.total)} bundle · Saves ${money(bundle.savings)}</p>` : ''}
     ${promo && items.some(id => hasBakeryDiscount(neighbor, id)) ? `<p class="intro">${promo.kind === 'morning' ? 'Morning special' : 'Bakery closing markdown'}</p>` : ''}
+    ${!bundle && items.some(id => eveningPrice(neighbor.index, id) < retailPrice(id) && salePrice(neighbor, id) === eveningPrice(neighbor.index, id))
+      ? '<p class="intro">Evening special</p>' : ''}
     ${items.length ? `<ul>${items.map(id => `<li><span>${products[id].name}${orderedDayOld(neighbor.index, id) ? ' (day-old)' : ''}</span><span>${money(salePrice(neighbor, id))}</span></li>`).join('')}</ul>`
       : '<p class="intro">Scanned items will appear here.</p>'}
     <p class="receipt-line"><span>${complete ? 'Basket total' : 'Scanned total'}</span><strong>${money(total)}</strong></p>
@@ -4326,24 +5152,39 @@ function parseCardTotal(input) {
   return amount ? Number(amount[1]) * 100 + Number((amount[2] || '').padEnd(2, '0')) : NaN;
 }
 
-function farmerView() {
-  const needed = requiredStock();
-  const supplier = suppliers[selectedSupplier];
+function supplierCatalogRows() {
+  const gaps = Object.fromEntries(restockPlan().map(row => [row.id, row.order]));
   const seasonal = selectedSupplier === seasonalSupplier ? seasonalCrateOffer() : null;
+  const rows = products.flatMap((product, id) => {
+    if (!productAvailable(id) || (product.seasonal && seasonal?.id !== id)) return [];
+    const offer = supplierOffer(id, selectedSupplier);
+    const category = categoryFor(id);
+    if (!offer || (supplierCategory && supplierCategory !== category)) return [];
+    return [{product, id, category, offer, seasonal: Boolean(product.seasonal), missing: gaps[id] ?? 0}];
+  });
+  const compare = {
+    price: (a, b) => a.offer.cost - b.offer.cost,
+    demand: (a, b) => b.missing - a.missing,
+    stock: (a, b) => b.offer.units - a.offer.units,
+  }[supplierSort];
+  return rows.sort((a, b) => (compare?.(a, b) ?? 0) || a.product.name.localeCompare(b.product.name));
+}
+
+function farmerView() {
+  const supplier = suppliers[selectedSupplier];
   const choices = suppliers.map((person, index) =>
     state.supplierAccess.includes(index)
       ? `<button class="secondary" type="button" data-action="supplier" data-id="${index}" aria-pressed="${index === selectedSupplier}">${person.name}</button>`
       : ''
   ).join('');
-  const items = products.map((product, id) => {
-    if (!productAvailable(id) || product.seasonal) return '';
-    const offer = supplierOffer(id, selectedSupplier);
-    if (!offer) return '';
-    const missing = stockShortfall(id, needed);
-    const alternative = supplierOptions(id).filter(other => other.index !== selectedSupplier);
+  const items = supplierCatalogRows().map(({product, id, category, offer, seasonal, missing}) => {
+    const alternative = seasonal ? [] : supplierOptions(id).filter(other => other.index !== selectedSupplier);
+    const available = seasonal ? Math.floor(offer.units / seasonalCrateSize) + ' crates available · ' + seasonalCrateSize + ' per crate' : offer.units + ' available';
     return `<li class="catalog-row supplier-product">
       <span class="catalog-icon" aria-hidden="true">${productShape(id)}</span>
-      <span><strong>${product.name}</strong><small>${categoryFor(id)} · ${offer.units} available</small><small>${stockOnShelves(id)} displayed · ${state.delivery[id]} in crate${missing ? ' · ' + missing + ' requested' : ''}</small></span>
+      <span><strong>${product.name}</strong><small>${category} · ${available} · ${money(offer.cost)} each</small>
+        <small>${stockOnShelves(id)} displayed · ${state.delivery[id]} in stockroom${missing ? ' · ' + missing + ' short' : ''}</small>
+        ${seasonal ? `<small>Next seasonal crate · ${products[seasonalProduct(state.day + 1)].name}</small>` : ''}</span>
       ${cartAddButton(selectedSupplier, id, supplierCartQuote(selectedSupplier, id))}
       ${alternative.length ? `<details class="order-quotes" data-quote-product="${id}"${openSupplierQuotes.has(id) ? ' open' : ''}>
         <summary>Compare suppliers</summary>
@@ -4355,16 +5196,20 @@ function farmerView() {
     <div class="supplier-tabs" aria-label="Select a supplier">${choices}</div>
     <div class="supplier-profile">${portraitView(supplier)}<div><strong>${supplier.label}</strong>
       <p class="intro">${supplier.effect}</p><p class="intro">${supplier.greeting}</p></div></div>
-    <p class="intro">${state.phase === 'open' ? 'Orders open before and after the shift.' : 'Orders go to your stockroom crate. Prices and availability change each day.'}</p>
+    <p class="intro">Compare prices and place orders for the stockroom. ${state.phase === 'open' ? 'Ordering opens before and after the shift.' : 'Use the Restock list to see which shelves need groceries.'}</p>
     <div class="supplier-order-bar"><span>Balance <strong>${money(state.wallet)}</strong></span>
+      <button class="secondary" data-action="restock">Restock list</button>
       <button class="primary" data-action="supplier-cart">Order basket (${state.supplierCart.reduce((count, line) => count + line.quantity, 0)})</button></div>
+    <div class="supplier-filters">
+      <label>Product type <select id="supplier-category"><option value="">All types</option>${state.categories.map(category =>
+        `<option${supplierCategory === category ? ' selected' : ''}>${category}</option>`).join('')}</select></label>
+      <label>Sort by <select id="supplier-sort">${Object.entries(supplierSorts).map(([key, label]) =>
+        `<option value="${key}"${supplierSort === key ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
+    </div>
     ${shopMessage ? `<p class="catalog-message">${shopMessage}</p>` : ''}
-    ${seasonal ? `<h3>Seasonal crate</h3><ul class="catalog"><li class="catalog-row">
-      <span class="catalog-icon" aria-hidden="true">${productShape(seasonal.id)}</span>
-      <span><strong>${products[seasonal.id].name}</strong><small>${seasonalCrateSize} per crate · ${seasonal.crates} available</small>
-      <small>Next delivery · ${products[seasonalProduct(state.day + 1)].name}</small></span>
-      ${cartAddButton(seasonalSupplier, seasonal.id, supplierCartQuote(seasonalSupplier, seasonal.id))}</li></ul>` : ''}
-    ${items ? `<ul class="catalog">${items}</ul>` : '<p class="intro">Unlock a grocery category this supplier carries and place a compatible fixture to order here.</p>'}`;
+    ${items ? `<ul class="catalog">${items}</ul>` : supplierCategory
+      ? '<p class="intro">No items of this type at this supplier. Try another type or supplier.</p>'
+      : '<p class="intro">Unlock a grocery category this supplier carries and place a compatible fixture to order here.</p>'}`;
 }
 
 function cartAddButton(supplier, id, quote) {
@@ -4378,6 +5223,7 @@ function cartAddButton(supplier, id, quote) {
 function supplierCartView() {
   const lines = supplierCartLines();
   const {total, issue} = supplierCartReview(lines);
+  const previous = previousSupplierOrder();
   const rows = lines.map(({key, supplier, id, quantity, quote}) => `<li class="catalog-row order-row">
     <span class="catalog-icon" aria-hidden="true">${productShape(id)}</span>
     <span><strong>${products[id].name}</strong><small>${suppliers[supplier].label}
@@ -4391,6 +5237,8 @@ function supplierCartView() {
         ${!quote || quantity >= quote.available ? 'disabled' : ''}>+</button>
     </div></li>`).join('');
   return `<h2 id="dialog-title">Supplier order basket</h2>
+    ${previous ? `<div class="actions"><button class="secondary" data-action="cart-repeat" ${state.phase === 'open' ? 'disabled' : ''}>
+      Copy Week ${gameWeek(previous.day) + 1} order</button></div><p class="intro">Reuse the most recent order from an earlier week at today’s prices and availability.</p>` : ''}
     ${rows ? `<ul class="catalog">${rows}</ul>` : ''}
     <p class="receipt-line"><span>Order total</span><strong>${money(total)}</strong></p>
     <p class="receipt-line"><span>Balance after order</span><strong>${money(state.wallet - total)}</strong></p>
@@ -4400,23 +5248,59 @@ function supplierCartView() {
       <button class="secondary" data-action="farmer">Back to suppliers</button></div>`;
 }
 
+function previousSupplierOrder() {
+  return state.supplierOrderHistory.findLast(order => gameWeek(order.day) < gameWeek(state.day));
+}
+
+function repeatSupplierOrder() {
+  const previous = previousSupplierOrder();
+  if (!previous || state.phase === 'open') return '';
+  let added = 0;
+  let unavailable = 0;
+  for (const {supplier, id, quantity} of previous.lines) {
+    const quote = supplierCartQuote(supplier, id);
+    const available = Math.min(quantity, quote?.available ?? 0);
+    unavailable += quantity - available;
+    const line = state.supplierCart.find(entry => entry.supplier === supplier && entry.id === id);
+    if (available <= (line?.quantity ?? 0)) continue;
+    added += available - (line?.quantity ?? 0);
+    if (line) line.quantity = available;
+    else state.supplierCart.push({supplier, id, quantity: available});
+  }
+  const summary = added ? 'Previous order copied into your basket.' : 'No quantities were added to your basket.';
+  return summary + (unavailable ? ' Some quantities were unavailable today.' : '');
+}
+
 function upgradesView() {
   const items = upgrades.map((upgrade, id) => {
+    if (upgrade.finish && upgradeAtLimit(upgrade)) return ownedFloorRow(floorFinishes.findIndex(finish => finish.key === upgrade.finish));
     const count = upgrade.kind ? ` · ${fixtureCount(upgrade.kind)} on the floor` : '';
     const supplier = suppliers[upgrade.supplier];
     const label = upgradeAtLimit(upgrade) ? (upgrade.kind ? 'Floor full' : 'Unlocked') : upgradeRequirement(upgrade) || money(upgrade.price);
-    return `<li class="catalog-row upgrade-row"><span class="${supplier?.portrait ? 'supplier-upgrade' : ''}">
+    return `<li class="catalog-row upgrade-row"><span class="${supplier?.portrait || upgrade.finish ? 'supplier-upgrade' : ''}">
+      ${upgrade.finish ? `<span class="floor-sample" data-floor="${upgrade.finish}" aria-hidden="true"></span>` : ''}
       ${supplier?.portrait ? portraitView(supplier) : ''}<span><strong>${upgrade.name}</strong><small>${upgrade.description}${count}</small></span></span>
     <button class="secondary" data-action="upgrade" data-id="${id}" ${canUpgrade(upgrade) ? '' : 'disabled'}>${label}</button></li>`;
   });
-  const groups = ['Comfort', 'Shopfront and service', 'Fixtures', 'Grocery categories', 'Suppliers', 'Decor'].map(group =>
-    `<h3>${group}</h3><ul class="catalog">${items.filter((_, index) => upgrades[index].group === group).join('')}</ul>`
+  const tabs = [['fixtures', 'Fixtures', ['Fixtures']], ['inventory', 'Groceries & suppliers', ['Grocery categories', 'Suppliers']],
+    ['shopfront', 'Shopfront & comfort', ['Comfort', 'Shopfront and service', 'Decor']], ['floors', 'Floors', ['Floor finishes']]];
+  const {active, markup} = panelNavigation('upgrades', tabs, 'Upgrade categories');
+  const groups = tabs.find(([key]) => key === active)[2].map(group =>
+    `<h3>${group}</h3><ul class="catalog">${group === 'Floor finishes' ? ownedFloorRow(0) : ''}${items.filter((_, index) => upgrades[index].group === group).join('')}</ul>`
   ).join('');
   const guidance = state.phase === 'close' ? 'Your shop keeps enough money for the next shift’s groceries.' : 'Shop upgrades are available after closing.';
   return `<h2 id="dialog-title">Shop upgrades</h2><p class="intro">${guidance}</p>
     <p class="receipt-line"><span>Shop balance</span><strong>${money(state.wallet)}</strong></p>
     <p class="receipt-line"><span>Fixture spaces used</span><strong>${fixtureCount()}/${maximumFixtureSpots}</strong></p>
-    ${shopMessage ? `<p class="catalog-message">${shopMessage}</p>` : ''}${groups}`;
+    ${markup}${shopMessage ? `<p class="catalog-message">${escapeText(shopMessage)}</p>` : ''}<div id="dialog-panel">${groups}</div>`;
+}
+
+function ownedFloorRow(index) {
+  const finish = floorFinishes[index];
+  const active = state.floorFinish === finish.key;
+  return `<li class="catalog-row upgrade-row"><span class="supplier-upgrade"><span class="floor-sample" data-floor="${finish.key}" aria-hidden="true"></span>
+    <span><strong>${finish.name}</strong><small>${active ? 'Installed' : 'Owned'}</small></span></span>
+    <button class="secondary" data-action="floor-select" data-id="${index}" ${active ? 'disabled' : ''}>${active ? 'Installed' : 'Use floor'}</button></li>`;
 }
 
 function fixtureStorageView() {
@@ -4522,6 +5406,9 @@ function recordShift() {
     day: state.day, revenue: state.earnings, gross: recorded === state.earnings ? gross : null,
     event: event?.key ?? null,
     visitors: state.served, walkouts: state.missed,
+    unitsSold: products.map((_, id) => state.productSales[id]?.units ?? 0),
+    lastBuyer: state.lastShopBuyer,
+    storyVisitor: neighbors.findIndex(neighbor => state.storyLastDay[neighbor.name] === state.day),
     demand: products.map((_, id) => state.nextDemand[id] ?? 0),
     topShortage,
     pricePasses: products.map((_, id) => state.pricePasses[id] ?? 0),
@@ -4532,12 +5419,14 @@ function recordShift() {
     bakeryPromos: {...state.bakeryPromoSales},
     shopliftLoss: state.shopliftLoss,
   };
+  if (shift.storyVisitor < 0) shift.storyVisitor = null;
   state.shiftJournal = [...state.shiftJournal, shift].slice(-7);
   if (event) {
     const featured = event.items.map(id => ({id, units: state.productSales[id]?.units ?? 0}))
       .filter(item => item.units > 0).sort((a, b) => b.units - a.units)[0] ?? null;
     state.scrapbook.push(eventMemory(shift, featured));
   }
+  recordWeeklyPostcard(shift);
 }
 
 function journalInsight(latest, previous) {
@@ -4592,11 +5481,17 @@ function journalView() {
   const latest = shifts.at(-1);
   const feature = latest.feature;
   const featuredPicks = feature ? Object.entries(feature.picked).map(([id, count]) => products[id].name + ' ×' + count).join(' · ') : '';
-  return `<h2 id="dialog-title">Shop journal</h2>
+  const {active, markup} = panelNavigation('journal', [['sales', 'Sales'], ['notes', 'Shift notes'], ['demand', 'Demand']], 'Journal sections');
+  const head = `<h2 id="dialog-title">Shop journal</h2>${markup}`;
+  if (active === 'sales') return head + `<div id="dialog-panel">
     <p class="intro">Last ${shifts.length} completed ${shifts.length === 1 ? 'shift' : 'shifts'} · Keeps the latest seven.</p>
     <table class="journal-table"><thead><tr><th scope="col">Shift</th><th scope="col">Sales</th><th scope="col">Gross profit</th><th scope="col">Walkouts</th></tr></thead>
       <tbody>${rows}</tbody></table>
-    ${shifts.some(shift => shift.gross === null) ? '<p class="intro">A dash marks an older shift with incomplete item costs.</p>' : ''}
+    ${shifts.some(shift => shift.gross === null) ? '<p class="intro">A dash marks an older shift with incomplete item costs.</p>' : ''}</div>`;
+  if (active === 'demand') return head + `<div id="dialog-panel">${demand.length ?
+    `<h3>Most wanted across these shifts</h3><ul class="report-list">${demand.map(item => `<li class="receipt-line"><span>${item.name}</span><strong>${item.count}</strong></li>`).join('')}</ul>`
+    : '<p class="intro">Demand appears here as visitors ask for groceries.</p>'}</div>`;
+  return head + `<div id="dialog-panel">
     ${shiftTakeawayView()}
     ${latest.topShortage && shifts.length > 1 ? `<p class="note"><strong>What changed</strong><small>${journalInsight(latest, shifts.at(-2))}</small></p>` : ''}
     ${feature ? `<p class="note"><strong>Day ${latest.day} featured display · ${(feature.themes ?? [feature.theme]).map(theme => featureThemes[theme].name).join(' / ')}</strong>
@@ -4606,7 +5501,7 @@ function journalView() {
     ${latest.bakeryPromos && (latest.bakeryPromos.morning || latest.bakeryPromos.markdown)
       ? `<p class="note"><strong>Bakery promotions</strong><small>${latest.bakeryPromos.morning ?? 0} morning specials · ${latest.bakeryPromos.markdown ?? 0} markdown items sold</small></p>` : ''}
     ${latest.shopliftLoss ? `<p class="note"><strong>Stock lost to shoplifting · ${latest.shopliftLoss}</strong></p>` : ''}
-    ${demand.length ? `<h3>Most wanted</h3><ul class="report-list">${demand.map(item => `<li class="receipt-line"><span>${item.name}</span><strong>${item.count}</strong></li>`).join('')}</ul>` : ''}`;
+    </div>`;
 }
 
 function awardDepartmentReputation() {
@@ -4705,12 +5600,22 @@ function boardView() {
   const conversations = state.recentShopperRemarks.map(({index, day, remark}) =>
     `<p class="note"><strong>${neighbors[index].name} · Day ${day}</strong><small>“${escapeText(remark)}”</small></p>`).join('');
   const letters = (state.letterBoard ? state.neighborLetters : state.neighborLetters.slice(0, 2)).map(({index, title, day, remark}) =>
-    `<li class="neighbor-letter"><strong>${title}</strong><p>${escapeText(remark)}</p><small>${neighbors[index].name} · Day ${day}</small></li>`).join('');
-  return `<h2 id="dialog-title">Noticeboard</h2><h3>Regulars’ stories</h3><div class="actions">${stories}</div>
+    `<li class="neighbor-letter"><strong>${escapeText(title)}</strong><p>${escapeText(remark)}</p><small>${neighbors[index].name} · Day ${day}</small></li>`).join('');
+  const celebrations = storyNeighbors.filter(neighbor => state.celebrations[neighbor.name])
+    .map(neighbor => celebrationNote(neighbor.name)).join('');
+  const tabs = [['stories', 'Regulars'], ['requests', 'Recipes & requests'], ['wishes', 'Wish lists']];
+  const {active, markup} = panelNavigation('board', tabs, 'Noticeboard sections');
+  const head = `<h2 id="dialog-title">Noticeboard</h2>${markup}`;
+  if (active === 'wishes') return head + `<div id="dialog-panel">${wishes || '<p class="intro">No shoppers are expected yet.</p>'}</div>`;
+  if (active === 'requests') return head + `<div id="dialog-panel">
+    ${followupRows() ? '<h3>Follow-up requests</h3>' + followupRows() : ''}
+    ${notes.some(Boolean) ? '<h3>Recipes and requests</h3>' + notes.join('') : '<p class="intro">Serve neighbors to find requests and earn recipes.</p>'}</div>`;
+  return head + `<div id="dialog-panel"><h3>Regulars’ stories</h3>
+    ${stories ? `<div class="actions">${stories}</div>` : '<p class="intro">Stories appear here as you get to know your regulars.</p>'}
+    ${celebrations ? '<h3>Neighbor celebrations</h3>' + celebrations : ''}
     ${letters ? `<h3>${state.letterBoard ? 'Letter archive' : 'Recent letters'}</h3><ul class="neighbor-letters">${letters}</ul>` : ''}
     ${conversations ? '<h3>Recent conversations</h3>' + conversations : ''}
-    ${followupRows() ? '<h3>Follow-up requests</h3>' + followupRows() : ''}
-    <h3>Today’s wish lists</h3>${wishes}<h3>Requests and recipes</h3>${notes.join('')}`;
+    </div>`;
 }
 
 function followupRows() {
@@ -4738,9 +5643,27 @@ function storyView() {
   return `<h2 id="dialog-title">${name}’s stories</h2>
     <div class="customer-message regular-profile">${portraitView(profile)}<div><strong>${profile.role}</strong><p class="intro">${heard} of ${chapters.length} chapters heard.</p></div></div>
     ${notes || `<p class="intro">Complete a checkout for ${name} to hear the first chapter.</p>`}
+    ${celebrationNote(name)}
     ${followup ? `<p class="note"><strong>${followup.title}</strong><small>“${followup.story}”</small><small>${followup.recipe}</small>
       ${storyReader === 2 ? '<small>Jo’s herb pot is available in Edit Layout.</small>' : ''}</p>` : ''}
     <div class="actions"><button class="secondary" data-action="board">Back to Noticeboard</button></div>`;
+}
+
+function celebrationNote(name) {
+  const day = state.celebrations[name];
+  if (!day) return '';
+  const {title, note, gift} = neighborCelebrations[name];
+  return `<div class="note celebration-note">${portraitView(regularProfiles[name])}<div>
+    <strong>${title}</strong><small>${name} · Day ${day}</small><p>${note}</p>
+    ${gift ? `<small>${decorNames[gift]} is available in Storefront decorations.</small>
+      <button class="secondary" data-action="storefront">Visit storefront</button>` : ''}</div></div>`;
+}
+
+function celebrateNeighbor(name) {
+  const chapters = regularStories[name];
+  if (!chapters || (state.storyProgress[name] ?? 0) < chapters.length || state.celebrations[name]) return '';
+  state.celebrations[name] = state.day;
+  return name + ' left a celebration on the Noticeboard.';
 }
 
 function advanceDepartures() {
@@ -4762,6 +5685,7 @@ function advanceDepartures() {
   }
   if (state.served === shoppers.length) {
     state.phase = 'close';
+    for (const id of [...state.playerStock]) returnBasketItem(id);
     awardDepartmentReputation();
     recordShift();
   }
@@ -4781,6 +5705,9 @@ function finishSale(neighbor) {
 
 function creditShopSale(neighbor) {
   const total = basketTotal(neighbor);
+  const suggestion = state.shopSuggestions[neighbor.index];
+  if (neighbor.basket.includes(suggestion)) state.shopperTastes[neighbor.index] = {id: suggestion, day: state.day, market: false};
+  state.lastShopBuyer = neighbor.index;
   for (const id of neighbor.basket) recordProductSale(id, salePrice(neighbor, id), orderedDayOld(neighbor.index, id));
   const promo = state.bakeryPromos[neighbor.index];
   if (promo) {
@@ -4833,7 +5760,7 @@ function creditShopSale(neighbor) {
   }
   const saleMessage = newRecipe ? `${neighbor.name} pinned a new recipe to the noticeboard.` : `${neighbor.name} paid ${money(total)}.`;
   const storyMessage = chapter ? `A new story from ${neighbor.name} is in the Noticeboard.` : '';
-  return [saleMessage, storyMessage, questMessage, followupMessage].filter(Boolean).join(' ');
+  return [saleMessage, storyMessage, celebrateNeighbor(neighbor.name), questMessage, followupMessage].filter(Boolean).join(' ');
 }
 
 function printRegisterReceipt(total, count) {
@@ -4860,6 +5787,47 @@ function stockOne(index, product) {
 function handleAction(action, id) {
   paymentFeedback = '';
   switch (action) {
+    case 'toggle-register-lamp':
+      if (!state.registerLamp || layoutTool || state.phase === 'prep') return '';
+      state.registerLampLit = !state.registerLampLit;
+      return state.registerLampLit ? 'Register lamp switched on.' : 'Register lamp switched off.';
+    case 'recommend-shop': {
+      const shopper = activeShoppers.get(shopperConversation?.position);
+      if (dialogView !== 'shopper-chat' || !shopAlternatives(shopper).includes(id)) return '';
+      state.orders[shopper.neighborIndex].push(id);
+      state.shopSuggestions[shopper.neighborIndex] = id;
+      shopperConversation.reply = 'That sounds good. I’ll try the ' + products[id].name.toLowerCase() + '.';
+      return shopperConversation.reply;
+    }
+    case 'photo-save':
+      if (dialogView !== 'photo' || !photoDraft || photoAlreadySaved(photoDraft.memory)) return '';
+      state.scrapbook.push(structuredClone(photoDraft.memory));
+      dialogPanels.scrapbook = 'photos';
+      return 'Photo saved to the scrapbook.';
+    case 'cart-repeat':
+      return repeatSupplierOrder();
+    case 'set-evening-special':
+    case 'clear-evening-special': {
+      if (!shopFeatureAvailable('evening-special') || (state.phase === 'open' && shopLight() === 'evening')) return '';
+      const day = planningDay();
+      if (action === 'clear-evening-special') {
+        if (state.eveningSpecial?.day !== day) return '';
+        state.eveningSpecial = null;
+        return 'Evening special cleared.';
+      }
+      if (!products[id] || !productAvailable(id, day) || stockOnShelves(id) <= 0) return '';
+      state.eveningSpecial = {day, id};
+      return products[id].name + ' selected for the Day ' + day + ' evening special.';
+    }
+    case 'draft-restock':
+      return draftRestockBasket();
+    case 'save-store-sign': {
+      const name = typeof id?.name === 'string' ? id.name.trim().slice(0, 28) : '';
+      if (!name || !Object.hasOwn(storeSignStyles, id.sign)) return '';
+      state.storeName = name;
+      state.storeSignStyle = id.sign;
+      return name + ' sign installed.';
+    }
     case 'toggle-guide':
       if (!state.guidedStart || state.day > guidedHints.length) return '';
       state.guideHidden = !state.guideHidden;
@@ -4908,6 +5876,26 @@ function handleAction(action, id) {
       return 'Delivery unpacked.';
     case 'stock':
       return stockOne(selectedFixture, id);
+    case 'basket-take':
+      if (state.phase !== 'open' || !playerAtStockroom() || !productAvailable(id) ||
+          availableRoomStock(id) <= 0 || state.playerStock.length >= playerBasketCapacity) return '';
+      state.delivery[id]--;
+      state.playerStock.push(id);
+      shopAudio.play('cardboard');
+      return products[id].name + ' added to your basket.';
+    case 'basket-return':
+      if (state.phase !== 'open' || !playerAtStockroom() || !returnBasketItem(id)) return '';
+      return products[id].name + ' returned to the stockroom.';
+    case 'basket-stock': {
+      let queued = 0;
+      for (const product of state.playerStock) {
+        if (addStockJob(id, product, 'player', true)) queued++;
+      }
+      if (!queued) return '';
+      checkoutApproach = null;
+      queuedWalk = walkTarget = null;
+      return `Taking ${queued} ${queued === 1 ? 'item' : 'items'} to ${fixtureName(id)}.`;
+    }
     case 'refill-first': {
       const fixture = state.fixtures[selectedFixture];
       if (!fixture || fixture.spot === null || state.phase === 'close') return '';
@@ -4960,6 +5948,7 @@ function handleAction(action, id) {
       state.shopliftLoss = 0;
       state.latestCategory = null;
       state.orders = neighbors.map(() => null);
+      state.eveningPrices = [];
       state.bundleOrders = [];
       state.bakeryPromos = [];
       state.dayOldOrders = [];
@@ -5066,6 +6055,9 @@ function handleAction(action, id) {
       for (const {supplier, id: product, quantity, quote} of lines) {
         receiveSupplierStock(supplier, product, quantity * quote.pack, quote.price / quote.pack);
       }
+      const order = {day: state.day, lines: state.supplierCart.map(line => ({...line}))};
+      const earlier = previousSupplierOrder();
+      state.supplierOrderHistory = earlier ? [earlier, order] : [order];
       state.supplierCart = [];
       return 'Order placed for ' + money(total) + '. Stock is in the stockroom.';
     }
@@ -5089,7 +6081,8 @@ function handleAction(action, id) {
     }
     case 'accept-weekly': {
       const week = gameWeek(state.day);
-      if (state.weeklyQuest?.week === week || (state.phase === 'close' && state.day % 7 === 0)) return '';
+      if (!weeklyQuestsUnlocked() || currentQuestProgress() || (state.phase === 'close' && state.day % 7 === 0)) return '';
+      archiveWeeklyQuest(state.day);
       state.weeklyQuest = {week, count: 0, paid: false};
       return weeklyQuestFor(state.day).name + ' accepted.';
     }
@@ -5120,6 +6113,10 @@ function handleAction(action, id) {
       if (!venue || !venueUnlocked(id) || !canJoinWeekend() || state.wallet < venue.fee) return '';
       state.wallet -= venue.fee;
       stallDecorTool = null;
+      stallDecorSource = marketArrangeSlot = null;
+      stallUndo.length = 0;
+      previewStallSetup = false;
+      dialogPanels['market-setup'] = 'stock';
       state.weekend = {week: gameWeek(state.day), venue: id, stage: 'setup', items: [], front: null, visited: 0, sold: 0, revenue: 0, cost: 0, request: null};
       return 'Stall reserved at ' + venue.name + '.';
     }
@@ -5139,7 +6136,8 @@ function handleAction(action, id) {
       return upgrade.name + ' added to the stall.';
     }
     case 'storefront-place':
-      return state.phase === 'open' ? '' : placeDecoration(state.storefrontDecor, id, storefrontDecorTool, storefrontDecor.spots[id]?.[0]);
+      return state.phase === 'open' || !storefrontDecorationAvailable(storefrontDecorTool) ? ''
+        : placeDecoration(state.storefrontDecor, id, storefrontDecorTool, storefrontDecor.spots[id]?.[0]);
     case 'postcard-register':
       return displayPostcard(id, 'register');
     case 'postcard-storefront':
@@ -5148,16 +6146,52 @@ function handleAction(action, id) {
       return makeVendorTrade(id);
     case 'save-stall-setup': {
       const market = currentWeekend();
-      if (market?.stage !== 'setup' || !stallStock(market).length) return '';
-      state.stallSetups[market.venue] = {items: [...market.items], front: market.front};
+      if (market?.stage !== 'setup') return '';
+      state.stallSetups[market.venue] = stallLayoutSnapshot(market);
       return 'Saved your setup for ' + weekendVenues[market.venue].name + '.';
     }
     case 'load-stall-setup':
       return loadStallSetup(currentWeekend());
+    case 'undo-stall':
+      return undoStallPlacement();
     case 'stall-decor-place': {
       const market = currentWeekend();
-      if (market?.stage !== 'setup' || !stallDecorTool || !stallDecor.spots[id]) return '';
-      return placeDecoration(state.marketDecor[market.venue] ??= {}, id, stallDecorTool, stallDecor.spots[id][0]);
+      if (market?.stage !== 'setup' || !stallDecor.spots[id]) return '';
+      const placements = state.marketDecor[market.venue] ??= {};
+      if (stallDecorTool) return placeDecoration(placements, id, stallDecorTool, stallDecor.spots[id][0]);
+      const from = stallDecorSource;
+      if (from === null || from === id || !placements[from]) return '';
+      const moving = placements[from];
+      if (placements[id]) placements[from] = placements[id];
+      else delete placements[from];
+      placements[id] = moving;
+      stallDecorSource = null;
+      return 'Moved ' + decorNames[moving] + ' to ' + stallDecor.spots[id][0].toLowerCase() + '.';
+    }
+    case 'remove-stall-decor': {
+      const market = currentWeekend();
+      const placements = state.marketDecor[market?.venue];
+      if (market?.stage !== 'setup' || stallDecorSource === null || !placements?.[stallDecorSource]) return '';
+      const kind = placements[stallDecorSource];
+      delete placements[stallDecorSource];
+      stallDecorSource = null;
+      return 'Removed ' + decorNames[kind] + '.';
+    }
+    case 'stall-front-spot': {
+      const market = currentWeekend();
+      if (market?.stage !== 'setup' || !stallFeatureSpots[id]) return '';
+      market.frontSpot = id;
+      return 'Featured display position set to ' + stallFeatureSpots[id][0].toLowerCase() + '.';
+    }
+    case 'return-stall-slot': {
+      const market = currentWeekend();
+      const item = market?.items[marketArrangeSlot];
+      if (market?.stage !== 'setup' || !Number.isInteger(item)) return '';
+      market.items[marketArrangeSlot] = null;
+      if (market.front === item && !market.items.includes(item)) market.front = null;
+      marketArrangeSlot = null;
+      state.delivery[item]++;
+      return products[item].name + ' returned to the stockroom.';
     }
     case 'pack-stall':
     case 'unpack-stall': {
@@ -5167,8 +6201,12 @@ function handleAction(action, id) {
         if (stallStock(market).length >= stallCapacity() || availableRoomStock(id) <= 0) return '';
         state.delivery[id]--;
         const openSlot = market.items.indexOf(null);
-        market.items[openSlot < 0 ? market.items.length : openSlot] = id;
-        return products[id].name + ' packed for the stall.';
+        const pickedSlot = marketArrangeSlot !== null && !Number.isInteger(market.items[marketArrangeSlot]);
+        const destination = pickedSlot ? marketArrangeSlot : openSlot < 0 ? market.items.length : openSlot;
+        while (market.items.length <= destination) market.items.push(null);
+        market.items[destination] = id;
+        if (pickedSlot) marketArrangeSlot = null;
+        return products[id].name + ' packed in slot ' + (destination + 1) + '.';
       }
       if (!takeStallItem(market, id)) return '';
       if (!Number.isInteger(market.items[marketArrangeSlot])) marketArrangeSlot = null;
@@ -5199,6 +6237,9 @@ function handleAction(action, id) {
       if (market?.stage !== 'setup' || !stallStock(market).length) return '';
       marketArrangeSlot = null;
       stallDecorTool = null;
+      stallDecorSource = null;
+      stallUndo.length = 0;
+      previewStallSetup = false;
       market.stage = 'open';
       market.photo = stallPhoto(market);
       market.request = nextMarketRequest(market);
@@ -5225,6 +6266,7 @@ function handleAction(action, id) {
       const request = market?.request;
       if (market?.stage !== 'open' || marketArrival !== request || !request || request.sampled !== undefined || !takeStallItem(market, request.id)) return '';
       request.sampled = request.id;
+      state.shopperTastes[request.shopper] = {id: request.id, day: state.day, market: true};
       market.cost += consumeUnitCost(request.id, request.dayOld);
       request.dayOld = marketFreshness(request.id);
       request.price = marketShelfPrice(request.id);
@@ -5331,12 +6373,9 @@ function handleAction(action, id) {
       state.autoCashier = !state.autoCashier;
       cancelCashierCheckout();
       return state.autoCashier ? 'Automatic checkout enabled.' : 'Automatic checkout paused.';
-    case 'carry':
-    case 'deliver': {
-      const fixture = action === 'carry' ? selectedFixture : id;
-      const product = action === 'carry' ? id : roomProduct;
-      if (product === null || !addStockJob(fixture, product, 'player')) return '';
-      return `${products[product].name} queued for ${fixtureName(fixture)}.`;
+    case 'carry': {
+      if (!addStockJob(selectedFixture, id, 'player')) return '';
+      return `${products[id].name} queued for ${fixtureName(selectedFixture)}.`;
     }
     case 'layout-spot': {
       if (!layoutAvailable() || layoutTool !== 'fixtures' || movingFixture === null ||
@@ -5370,8 +6409,7 @@ function handleAction(action, id) {
       return name + ' stored.' + (stocked ? ' Its stock went back to the stockroom.' : '');
     }
     case 'layout-decor': {
-      if (!layoutAvailable() || !Object.hasOwn(decorNames, layoutTool)) return '';
-      if (layoutTool === 'herbs' && state.followups[2]?.stage !== 'done') return '';
+      if (!layoutAvailable() || !floorDecorationAvailable(layoutTool)) return '';
       const socket = decorationSpots().find(spot => spot.id === id);
       if (!socket) return '';
       return placeDecoration(state.floorDecor, id, layoutTool, 'Aisle ' + (socket.section + 1));
@@ -5380,7 +6418,10 @@ function handleAction(action, id) {
       const upgrade = upgrades[id];
       if (!canUpgrade(upgrade)) return '';
       state.wallet -= upgrade.price;
-      if (upgrade.kind) {
+      if (upgrade.finish) {
+        state.ownedFloors.push(upgrade.finish);
+        state.floorFinish = upgrade.finish;
+      } else if (upgrade.kind) {
         const spot = freeFixtureSpot();
         state.fixtures.push({ kind: upgrade.kind, items: [], targets: {}, spot });
         openAisleFor(spot);
@@ -5392,16 +6433,29 @@ function handleAction(action, id) {
       } else state[upgrade.key] = true;
       return upgrade.name + ' installed.';
     }
+    case 'floor-select': {
+      const finish = floorFinishes[id];
+      if (!finish || !state.ownedFloors.includes(finish.key) || state.floorFinish === finish.key) return '';
+      state.floorFinish = finish.key;
+      return finish.name + ' installed.';
+    }
     case 'next':
       if (state.phase !== 'close' || state.stockJobs.length || ['setup', 'open'].includes(currentWeekend()?.stage)) return '';
       ageBakedStock();
+      archiveWeeklyQuest(state.day + 1);
       state.day++;
+      if (state.eveningSpecial?.day < state.day) state.eveningSpecial = null;
+      state.eveningPrices = [];
       state.phase = 'prep';
+      for (const product of [...state.playerStock]) returnBasketItem(product);
+      storeUnreleasedDisplays();
       state.shiftElapsed = 0;
       state.unpacked = false;
       state.served = 0;
+      state.lastShopBuyer = null;
       state.earnings = 0;
       state.orders = null;
+      state.shopSuggestions = {};
       state.bundleOrders = [];
       state.bakeryPromos = [];
       state.dayOldOrders = [];
@@ -5435,13 +6489,154 @@ function handleAction(action, id) {
 function saveGame() {
   try {
     if (localStorage.getItem(saveKey) !== (lastSaveSource ?? null)) return 'changed';
-    const snapshot = JSON.stringify(state);
+    const savedAt = Date.now();
+    const waitingAtSave = state.phase === 'open' ? registerQueue().length : 0;
+    const snapshot = JSON.stringify({...state, savedAt, waitingAtSave});
     localStorage.setItem(saveKey, snapshot);
     lastSaveSource = snapshot;
+    Object.assign(state, {savedAt, waitingAtSave});
     return 'saved';
   } catch {
     return 'blocked';
   }
+}
+
+function showSaveFeedback(message) {
+  const feedback = document.querySelector('#save-slot-feedback');
+  feedback.textContent = message;
+  feedback.hidden = false;
+}
+
+function downloadSave(data) {
+  const file = new Blob([JSON.stringify({format: 'corner-market-save', version: 1, save: data})], {type: 'application/json'});
+  const url = URL.createObjectURL(file);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'corner-market-day-' + data.day + '.json';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function decodeSaveBackup(json) {
+  const backup = JSON.parse(json, (key, value) => {
+    if (['__proto__', 'constructor', 'prototype'].includes(key) || /[<>"]/.test(key)) throw new Error('Invalid save key.');
+    if (typeof value === 'string' && !['storeName', 'name'].includes(key) && /[<>"]/.test(value)) {
+      throw new Error('Invalid save text.');
+    }
+    return value;
+  });
+  const data = backup?.save;
+  const isProduct = id => Number.isInteger(id) && Boolean(products[id]);
+  const isNeighbor = id => Number.isInteger(id) && Boolean(neighbors[id]);
+  const isCount = count => Number.isSafeInteger(count) && count >= 0;
+  const legacy = !Array.isArray(data?.fixtures);
+  if (backup?.format !== 'corner-market-save' || backup.version !== 1 || !data ||
+      !Number.isSafeInteger(data.day) || data.day < 1 || !Number.isSafeInteger(data.wallet) ||
+      !['prep', 'open', 'close'].includes(data.phase) ||
+      !Array.isArray(data.delivery) || !data.delivery.every(isCount) ||
+      (legacy ? !Array.isArray(data.stock) || !data.stock.every(isCount)
+        : !data.fixtures.every(fixture => fixture && Object.hasOwn(fixtureTypes, fixture.kind) &&
+          Array.isArray(fixture.items) && fixture.items.every(isProduct) && (fixture.spot == null || isCount(fixture.spot)))) ||
+      !Array.isArray(data.recipes)) throw new Error('Invalid Corner Market backup.');
+  for (const [key, fallback] of Object.entries(firstShift)) {
+    if (!Object.hasOwn(data, key) || fallback === null) continue;
+    const value = data[key];
+    if (Array.isArray(fallback) ? !Array.isArray(value) : typeof fallback !== typeof value || value === null) {
+      throw new Error('Invalid save settings.');
+    }
+  }
+  if (data.visitors != null && (!Array.isArray(data.visitors) || !data.visitors.every(isNeighbor))) throw new Error('Invalid visitors.');
+  if (data.orders != null && (!Array.isArray(data.orders) ||
+      !data.orders.every(order => order === null || (Array.isArray(order) && order.every(isProduct))))) throw new Error('Invalid orders.');
+  if (!legacy && data.phase === 'open' && !Array.isArray(data.orders)) throw new Error('Incomplete shift.');
+  if (data.storeName != null && (typeof data.storeName !== 'string' || data.storeName.length > 28)) throw new Error('Invalid shop name.');
+  if (data.eveningSpecial != null && (!isCount(data.eveningSpecial.day) || !isProduct(data.eveningSpecial.id))) {
+    throw new Error('Invalid evening special.');
+  }
+  if (data.eveningPrices?.some(offer => offer !== null && (!isProduct(offer.id) || !isCount(offer.price)))) {
+    throw new Error('Invalid evening prices.');
+  }
+  if (data.celebrations && Object.entries(data.celebrations).some(([name, day]) => !Object.hasOwn(neighborCelebrations, name) || !isCount(day))) {
+    throw new Error('Invalid neighbor celebrations.');
+  }
+  if (data.supplierOrderHistory?.some(order => !order || !isCount(order.day) || !Array.isArray(order.lines) ||
+      order.lines.some(line => !line || !isProduct(line.id) || !Number.isInteger(line.supplier) || !suppliers[line.supplier] ||
+        !isCount(line.quantity) || line.quantity === 0))) throw new Error('Invalid supplier order history.');
+  for (const memory of data.scrapbook ?? []) {
+    if (!memory || !isCount(memory.day)) throw new Error('Invalid scrapbook entry.');
+    if (memory.kind === 'week' && ((memory.seller !== null && (!memory.seller || !isProduct(memory.seller.id) || !isCount(memory.seller.units))) ||
+        (memory.visitor !== null && !isNeighbor(memory.visitor)) || !isCount(memory.highlightDay))) throw new Error('Invalid weekly postcard.');
+    if (memory.kind === 'photo') {
+      const {scene} = memory;
+      if (!scene || !scene.placements || !Object.hasOwn(weatherTypes, memory.weather) || !['wide', 'close'].includes(memory.frame) ||
+          !['storefront', 'market'].includes(memory.source) ||
+          (memory.source === 'market' && (!Number.isInteger(memory.venue) || !weekendVenues[memory.venue] ||
+            !Array.isArray(scene.items) || !scene.items.every(id => id === null || isProduct(id)))) ||
+          (memory.source === 'storefront' && (!['morning', 'midday', 'afternoon', 'evening', 'night'].includes(scene.light) ||
+            !Object.hasOwn(weatherTypes, scene.weather) || typeof scene.name !== 'string' ||
+            (scene.display && (!Array.isArray(scene.display.groceries) || !scene.display.groceries.every(isProduct)))))) {
+        throw new Error('Invalid scrapbook photo.');
+      }
+    }
+  }
+  return data;
+}
+
+function bindSaveManager() {
+  const manager = document.querySelector('#save-manager');
+  startScreen.addEventListener('click', event => {
+    const button = event.target.closest('button[data-save-action]');
+    if (!button) return;
+    const slot = Number(button.dataset.slot);
+    if (![1, 2, 3].includes(slot)) return;
+    const key = slotSaveKey(slot);
+    const original = readSave(key);
+    if (button.dataset.saveAction === 'export' && original.status === 'saved') {
+      downloadSave(original.data);
+      return;
+    }
+    const importing = button.dataset.saveAction === 'import';
+    if (importing ? original.status !== 'empty' : !['saved', 'invalid'].includes(original.status)) return;
+    manager.innerHTML = `<h2 id="save-manager-title">${importing ? 'Import into' : 'Delete'} slot ${slot}?</h2>
+      <form id="save-manager-form">
+        ${importing ? '<label>Corner Market backup <input name="backup" type="file" accept=".json,application/json" required></label>'
+          : '<p class="intro">This permanently clears the save and opens the slot for a new shop.</p>'}
+        <p class="intro" role="status" hidden></p>
+        <div class="actions"><button type="button" class="secondary" data-cancel-save ${importing ? '' : 'autofocus'}>Cancel</button>
+          <button class="primary" type="submit">${importing ? 'Import save' : 'Delete save'}</button></div>
+      </form>`;
+    const form = manager.querySelector('form');
+    form.querySelector('[data-cancel-save]').addEventListener('click', () => manager.close());
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      const status = form.querySelector('[role="status"]');
+      const submit = form.querySelector('[type="submit"]');
+      submit.disabled = true;
+      let imported;
+      try {
+        if (importing) {
+          const file = form.elements.backup.files[0];
+          if (!file || file.size > 5_000_000) throw new Error('Choose a Corner Market backup under 5 MB.');
+          try { imported = decodeSaveBackup(await file.text()); }
+          catch { throw new Error('This file isn’t a valid Corner Market backup.'); }
+        }
+        if (!manager.open || !form.isConnected) return;
+        if (localStorage.getItem(key) !== original.raw) throw new Error('This slot changed in another tab. Reopen the save controls to try again.');
+        if (importing) localStorage.setItem(key, JSON.stringify(imported));
+        else localStorage.removeItem(key);
+        manager.close();
+        renderStartScreen();
+        showSaveFeedback(importing ? 'Backup imported into slot ' + slot + '.' : 'Slot ' + slot + ' is now empty.');
+        document.querySelector(`a.save-slot[href="?slot=${slot}"]`)?.focus();
+      } catch (error) {
+        status.textContent = error instanceof Error && error.name === 'Error' ? error.message : 'The browser couldn’t update this slot.';
+        status.hidden = false;
+      } finally { submit.disabled = false; }
+    });
+    manager.showModal();
+  });
 }
 
 function saveFromMenu(returnToTitle) {
@@ -5462,12 +6657,24 @@ function saveFromMenu(returnToTitle) {
 function updateGame(action, id) {
   const previousServed = state.served;
   const previousEarnings = state.earnings;
+  const market = stallPlacementActions.has(action) ? currentWeekend() : null;
+  const beforePlacement = market?.stage === 'setup' ? stallLayoutSnapshot(market) : null;
   const message = handleAction(action, id);
   if (!message) return false;
+  if (state.day === 1 && state.phase === 'prep' && action === 'stock') state.tutorialStocked = true;
+  if (beforePlacement) {
+    stallUndo.push(beforePlacement);
+    if (stallUndo.length > 12) stallUndo.shift();
+  }
   const paid = ['cash', 'card'].includes(action) && state.served > previousServed;
   saveGame();
   if (previousServed < state.served || ['upgrade', 'catch-shopper'].includes(action)) statusMessage = message;
-  if (['buy', 'buy-seasonal', 'cart-add', 'cart-remove', 'cart-confirm', 'upgrade', 'hire', 'toggle-cashier', 'restock-buy', 'restock-place', 'restock-fill', 'save-display-preset', 'load-display-preset'].includes(action)) shopMessage = message;
+  if (['buy', 'buy-seasonal', 'cart-add', 'cart-remove', 'cart-confirm', 'cart-repeat', 'upgrade', 'floor-select', 'hire', 'toggle-cashier', 'restock-buy', 'restock-place', 'restock-fill', 'save-display-preset', 'load-display-preset'].includes(action)) shopMessage = message;
+  if (action === 'draft-restock') {
+    shopMessage = message;
+    dialogTrail.push('restock');
+    dialogView = 'supplier-cart';
+  }
   if (dialogView === 'market') marketFeedback = message;
   if (['layout-spot', 'layout-store', 'layout-decor'].includes(action)) layoutFeedback = message;
   if (action === 'set-price' || action === 'market-price') {
@@ -5475,7 +6682,9 @@ function updateGame(action, id) {
     shopMessage = message;
     dialogView = 'prices';
   }
-  if (action === 'carry' || action === 'deliver') {
+  if (action === 'basket-stock') statusMessage = message;
+  if (action === 'toggle-register-lamp') statusMessage = message;
+  if (action === 'carry' || action === 'save-store-sign') {
     statusMessage = message;
     dialogView = '';
     dialog.close();
@@ -5497,6 +6706,10 @@ function updateGame(action, id) {
     dialog.close();
   }
   render();
+  if (action === 'next') {
+    showCatalogUnlock();
+    showTutorialPopup();
+  }
   if (paid) showPaymentStamp(action, state.earnings - previousEarnings);
   if (action === 'bag' && !paymentFeedback) dialogContent.querySelector('.paper-bag')?.classList.add('bag-rustled');
   if (dialogView === 'staff' && ['hire', 'toggle-cashier'].includes(action)) renderDialog();
@@ -5514,17 +6727,33 @@ function showPaymentStamp(action, amount) {
 }
 
 
-function showView(view, trigger) {
+function showView(view, trigger, returning = false) {
   if (!shopFeatureAvailable(view)) return;
   if (dialogView === 'market' && view !== 'market') pauseMarketArrival();
+  if (dialogView === 'photo' && view !== 'photo') photoDraft = null;
+  if (dialogView === 'shopper-chat' && view !== 'shopper-chat') shopperConversation = null;
   if (checkoutApproach && view !== 'till') {
     checkoutApproach = null;
     if (queuedWalk?.area === 'till') queuedWalk = walkTarget = null;
     renderWalkTarget();
     renderRegister();
   }
-  if (!dialog.open) dialogTrigger = trigger;
+  if (!dialog.open) {
+    dialogTrigger = trigger;
+    dialogTrail.length = 0;
+    if (view === 'quests') dialogPanels.quests = 'week';
+  } else if (!returning && dialogView && view !== dialogView) {
+    const previous = dialogTrail.lastIndexOf(view);
+    if (previous >= 0) dialogTrail.length = previous;
+    else if (!['till', 'checkout', 'terminal', 'catalog-unlock'].includes(dialogView)) dialogTrail.push(dialogView);
+  }
   dialogView = view;
+  const guidedVisit = state.day === 2 && ['restock', 'farmer', 'shopper-chat'].includes(view) || state.day === 3 && view === 'board';
+  if (state.guidedStart && !state.guideHidden && guidedVisit && !state.tutorialVisits[view]) {
+    state.tutorialVisits[view] = true;
+    renderShopGuide();
+    saveGame();
+  }
   paymentFeedback = '';
   shopMessage = '';
   if (view === 'till' && state.phase === 'open') {
@@ -5532,7 +6761,6 @@ function showView(view, trigger) {
   }
   if (view === 'terminal') cardEntry = '';
   if (view === 'market' && !dialog.open) marketFeedback = '';
-  if (view === 'stockroom') roomProduct = null;
   if (view === 'bundles') {
     bundleDraft = bundleDraftFromOffer();
     bundleFeedback = '';
@@ -5544,7 +6772,7 @@ function showView(view, trigger) {
     gameSurface.inert = true;
     gameScrim.hidden = false;
   }
-  const selector = view === 'terminal' ? '#card-total' : view === 'price-editor' ? '#price-total'
+  const selector = view === 'store-sign' ? '#store-name-field' : view === 'terminal' ? '#card-total' : view === 'price-editor' ? '#price-total'
     : ['farmer', 'appearance'].includes(view) ? '[aria-pressed="true"]' : 'button:not(:disabled):not([hidden])';
   dialogContent.querySelector(selector)?.focus();
 }
@@ -5592,6 +6820,43 @@ layout.addEventListener('click', event => {
   const button = event.target.closest('button[data-action]');
   if (!button || button.disabled || button.hidden) return;
   const { action, id } = button.dataset;
+  if (action === 'window-view') {
+    if (!layoutTool) showView(action, button);
+    return;
+  }
+  if (action === 'tutorial-note') {
+    if (state.guidedStart && !state.guideHidden && guidedHints[state.day - 1]) showView(action, button);
+    return;
+  }
+  if (action === 'shopper-chat') {
+    const shopper = activeShoppers.get(Number(id));
+    if (state.phase !== 'open' || layoutTool || !shopper || shopper.departed || shopliftAt(shopper.index, 'leaving')) return;
+    shopperConversation = {index: shopper.neighborIndex, position: shopper.index, topic: null};
+    showView(action, button);
+    return;
+  }
+  if (['chat-hello', 'chat-groceries', 'chat-point'].includes(action)) {
+    if (dialogView !== 'shopper-chat' || !shopperConversation) return;
+    shopperConversation.topic = action === 'chat-hello' ? 'hello' : action === 'chat-groceries' ? 'groceries' : null;
+    shopperConversation.reply = action === 'chat-point' ? 'Thanks! I’ll look on ' + fixtureName(Number(id)) +
+      ' in Aisle ' + (fixtureSection(Number(id)) + 1) + '.' : '';
+    renderDialog();
+    dialogContent.querySelector(`[data-action="${action}"]`)?.focus({preventScroll: true});
+    return;
+  }
+  if (action === 'dialog-back') {
+    const previous = dialogTrail.pop();
+    if (previous) showView(previous, button, true);
+    return;
+  }
+  if (action === 'panel-tab') {
+    const {scope} = button.dataset;
+    if (scope !== dialogView && !(dialogView === 'market' && scope.startsWith('market-'))) return;
+    dialogPanels[scope] = id;
+    renderDialog();
+    dialogContent.querySelector('.panel-nav [aria-pressed="true"]')?.focus({preventScroll: true});
+    return;
+  }
   if (action === 'talk-stall') {
     const market = currentWeekend();
     if (dialogView !== 'market' || market?.stage !== 'open' || marketArrival !== market.request) return;
@@ -5600,20 +6865,58 @@ layout.addEventListener('click', event => {
     dialogContent.querySelector('[data-action="talk-stall"]')?.focus({preventScroll: true});
     return;
   }
+  if (action === 'show-stall-preview') {
+    if (dialogView !== 'market' || currentWeekend()?.stage !== 'setup') return;
+    previewStallSetup = !previewStallSetup;
+    renderDialog();
+    dialogContent.querySelector('[data-action="show-stall-preview"]')?.focus({preventScroll: true});
+    return;
+  }
   if (action === 'stall-slot') {
     const market = currentWeekend();
     const slot = Number(id);
     if (dialogView !== 'market' || market?.stage !== 'setup' || !Number.isInteger(slot) || slot < 0 || slot >= stallCapacity()) return;
-    if (marketArrangeSlot !== null && marketArrangeSlot !== slot) updateGame('swap-stall', slot);
-    else if (Number.isInteger(market.items[slot])) {
+    if (Number.isInteger(market.items[marketArrangeSlot]) && marketArrangeSlot !== slot) updateGame('swap-stall', slot);
+    else {
       marketArrangeSlot = marketArrangeSlot === slot ? null : slot;
       renderDialog();
     }
     dialogContent.querySelector(`[data-action="stall-slot"][data-id="${slot}"]`)?.focus({preventScroll: true});
     return;
   }
+  if (action === 'stall-decor-place') {
+    const market = currentWeekend();
+    const spot = Number(id);
+    if (dialogView !== 'market' || market?.stage !== 'setup' || !stallDecor.spots[spot]) return;
+    if (stallDecorTool || (stallDecorSource !== null && stallDecorSource !== spot)) updateGame(action, spot);
+    else {
+      stallDecorSource = stallDecorSource === spot ? null : state.marketDecor[market.venue]?.[spot] ? spot : null;
+      renderDialog();
+    }
+    dialogContent.querySelector(`[data-action="stall-decor-place"][data-id="${spot}"]`)?.focus({preventScroll: true});
+    return;
+  }
   if (action === 'save-now' || action === 'save-title') {
     if (dialogView === 'menu') saveFromMenu(action === 'save-title');
+    return;
+  }
+  if (action === 'save-export') {
+    if (dialogView === 'menu') downloadSave(state);
+    return;
+  }
+  if (action === 'open-photo') {
+    startPhoto(button);
+    return;
+  }
+  if (action === 'photo-wide' || action === 'photo-close') {
+    if (dialogView !== 'photo' || !photoDraft) return;
+    photoDraft.memory.frame = action === 'photo-wide' ? 'wide' : 'close';
+    renderDialog();
+    dialogContent.querySelector(`[data-action="${action}"]`)?.focus({preventScroll: true});
+    return;
+  }
+  if (action === 'evening-special') {
+    showView(action, button);
     return;
   }
   if (action === 'scan') {
@@ -5659,25 +6962,25 @@ layout.addEventListener('click', event => {
     return;
   }
   if (action === 'layout-tool') {
-    if (id === 'herbs' && state.followups[2]?.stage !== 'done') return;
-    if (layoutTool && layoutAvailable() && (id === 'fixtures' || Object.hasOwn(decorNames, id))) {
+    if (layoutTool && layoutAvailable() && (id === 'fixtures' || floorDecorationAvailable(id))) {
       selectLayoutTool(id);
       layoutTools.querySelector(`[data-action="layout-tool"][data-id="${id}"]`)?.focus({ preventScroll: true });
     }
     return;
   }
-  if (['storefront-tool', 'storefront-decorate', 'stall-decor-tool', 'stall-decorate'].includes(action)) {
+  if (['storefront-tool', 'storefront-decorate', 'stall-decor-tool', 'stall-decor-move'].includes(action)) {
     const toggle = action.endsWith('-decorate');
     if (action.startsWith('storefront-')) {
       if (dialogView !== 'storefront' || state.phase === 'open') return;
       if (toggle) storefrontDecorTool = storefrontDecorTool ? null : storefrontDecor.items[0];
-      else if (storefrontDecorTool && storefrontDecor.items.includes(id)) storefrontDecorTool = id;
+      else if (storefrontDecorTool && storefrontDecorationAvailable(id)) storefrontDecorTool = id;
       else return;
     } else {
       if (dialogView !== 'market' || currentWeekend()?.stage !== 'setup') return;
-      if (toggle) stallDecorTool = stallDecorTool ? null : stallDecor.items[0];
-      else if (stallDecorTool && stallDecor.items.includes(id)) stallDecorTool = id;
+      if (action === 'stall-decor-move') stallDecorTool = null;
+      else if (stallDecor.items.includes(id)) stallDecorTool = id;
       else return;
+      stallDecorSource = null;
     }
     renderDialog();
     const selector = `[data-action="${action}"]` + (toggle ? '' : '[aria-pressed="true"]');
@@ -5770,7 +7073,11 @@ layout.addEventListener('click', event => {
   }
   if (action === 'fixture') {
     selectedFixture = Number(id);
-    walkToInteraction(action, selectedFixture);
+    if (state.playerStock.length && updateGame('basket-stock', selectedFixture)) {
+      mapShelves.querySelector(`[data-action="fixture"][data-id="${selectedFixture}"]`)?.focus({preventScroll: true});
+      return;
+    }
+    walkToFixture(selectedFixture);
     showView(action, button);
     return;
   }
@@ -5797,17 +7104,11 @@ layout.addEventListener('click', event => {
     dialogContent.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
     return;
   }
-  if (action === 'room-product' || action === 'room-back') {
-    roomProduct = action === 'room-product' ? Number(id) : null;
-    renderDialog();
-    dialogContent.querySelector('button:not(:disabled)')?.focus();
-    return;
-  }
-  if (['till', 'board', 'farmer', 'upgrades', 'terminal', 'checkout', 'forecast', 'staff', 'stockroom', 'prices', 'sound', 'departments', 'restock', 'menu', 'journal', 'appearance', 'display', 'features', 'community', 'calendar', 'bundles', 'specialties', 'ledger', 'market', 'planner', 'projects', 'gameplay', 'supplier-cart', 'bakery', 'storefront', 'scrapbook'].includes(action)) {
+  if (['till', 'board', 'farmer', 'upgrades', 'terminal', 'checkout', 'forecast', 'staff', 'stockroom', 'prices', 'sound', 'departments', 'restock', 'menu', 'journal', 'appearance', 'display', 'features', 'community', 'calendar', 'bundles', 'specialties', 'ledger', 'market', 'planner', 'projects', 'gameplay', 'supplier-cart', 'bakery', 'storefront', 'scrapbook', 'store-sign', 'neighborhood', 'quests'].includes(action)) {
     if (action === 'till') beginCheckout(button);
     else {
-      if (action === 'stockroom') walkToInteraction(action);
-      showView(action, button);
+      if (action === 'stockroom') visitStockroom(button);
+      else showView(action, button);
     }
     return;
   }
@@ -5859,6 +7160,13 @@ dialog.addEventListener('pointercancel', event => releaseScanner(event, true));
 dialog.addEventListener('lostpointercapture', event => releaseScanner(event, true));
 
 dialog.addEventListener('change', event => {
+  if (dialogView === 'farmer' && ['supplier-category', 'supplier-sort'].includes(event.target.id)) {
+    if (event.target.id === 'supplier-category') supplierCategory = event.target.value;
+    else supplierSort = event.target.value;
+    renderDialog();
+    dialogContent.querySelector('#' + event.target.id)?.focus({preventScroll: true});
+    return;
+  }
   if (dialogView !== 'staff' || event.target.dataset.staffPriority === undefined) return;
   const person = state.staff[Number(event.target.dataset.staffPriority)];
   const priority = staffPriorityOptions().find(([value]) => value === event.target.value);
@@ -5898,6 +7206,12 @@ dialog.addEventListener('input', event => {
 });
 
 dialog.addEventListener('submit', event => {
+  if (event.target.id === 'store-sign-form') {
+    event.preventDefault();
+    const data = new FormData(event.target);
+    updateGame('save-store-sign', {name: data.get('name'), sign: data.get('sign')});
+    return;
+  }
   if (event.target.id === 'bundle-entry') {
     event.preventDefault();
     bundleDraft = readBundleDraft(event.target);
@@ -5946,7 +7260,14 @@ dialog.addEventListener('keydown', event => {
 
 dialog.addEventListener('close', () => {
   if (dialog.open) return;
+  if (dialogView === 'store-sign' && !state.storeName) {
+    state.storeName = 'Corner Market';
+    saveGame();
+  }
   scanGesture = scanAnimation = ignoreScanClick = null;
+  photoDraft = null;
+  shopperConversation = null;
+  dialogTrail.length = 0;
   pauseMarketArrival();
   gameSurface.inert = false;
   gameScrim.hidden = true;
@@ -5963,10 +7284,16 @@ applyDisplayPreferences();
 startScreen.hidden = !atTitle;
 gameSurface.hidden = atTitle;
 if (atTitle) {
+  bindSaveManager();
   renderStartScreen();
   globalThis.addEventListener?.('pageshow', renderStartScreen);
 } else {
+  const reconciledStock = storeUnreleasedDisplays();
+  const archivedQuest = archiveWeeklyQuest(state.day);
   render();
   setInterval(() => tickShopClock(250), 250);
-  if (showcaseProfile || launchSave.status === 'empty') saveGame();
+  if (showcaseProfile || launchSave.status === 'empty' || reconciledStock || archivedQuest) saveGame();
+  if (state.guidedStart && state.day === 1 && state.phase === 'prep' && !state.storeName) showView('store-sign', document.querySelector('#store-sign'));
+  showCatalogUnlock();
+  showTutorialPopup();
 }
